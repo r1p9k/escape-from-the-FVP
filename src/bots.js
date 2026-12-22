@@ -119,7 +119,9 @@ function thinkHuman(b, s, dt) {
         if (m.aimT > 0.45) s.fire = true;
         m.aimT += dt;
       } else m.aimT = 0;
-      if (!v.driver || v.mgAmmo <= 0) b.tap(s, 'interact');
+      // без водія: сісти за кермо, а якщо їхати нічим — вийти й не лізти назад (інакше сідав і вилазив без кінця)
+      if (!v.driver && !v.immob && v.fuel > 1.5) { s.fire = false; b.tap(s, 'slot1'); }
+      else if (!v.driver || v.mgAmmo <= 0) { b.tap(s, 'interact'); m.noVehT = 8; }
     }
     if (h.seat === 'driver' && G.W.ditches.some((d) => !bridgeOk(d) && (v.dir > 0 ? d.a - v.x : v.x - d.b) > 0 && (v.dir > 0 ? d.a - v.x : v.x - d.b) < 140)) { b.tap(s, 'interact'); m.noVehT = 8; }
     return;
@@ -358,7 +360,7 @@ function thinkHuman(b, s, dt) {
     const ft = fortTarget(h);
     if (ft && ft.gp.kind !== 'side') { b.tap(s, 'build'); m.plyCd = 2; return; }
     if (h.guard && !ft) { // дірка в стелі/підлозі свого поверху поруч — підійти до неї
-      const bb = bldUnder(h), hole = bb && bldGaps(bb).find((gp) => gp.kind !== 'side' && (Math.abs(h.y - gp.y) < 6 || Math.abs(h.y - (gp.y + FLOOR_H)) < 6 || (gp.kind === 'roof' && Math.abs(h.y - (bb.y + FLOOR_H)) < 6)) && Math.abs(gp.x + gp.w / 2 - h.x) < 260);
+      const bb = bldUnder(h), hole = bb && bldGaps(bb).find((gp) => gp.kind !== 'side' && (Math.abs(h.y - gp.y) < 6 || Math.abs(h.y - (gp.y + (bb.fh || FLOOR_H))) < 6 || (gp.kind === 'roof' && Math.abs(h.y - (bb.y + (bb.fh || FLOOR_H))) < 6)) && Math.abs(gp.x + gp.w / 2 - h.x) < 260);
       if (hole) { dir = Math.sign(hole.x + hole.w / 2 - h.x) || dir; stop = false; }
     }
   }
@@ -422,6 +424,16 @@ function thinkHuman(b, s, dt) {
     // застряг — стрибок / залізти на уступ
     if (h.onGround && Math.abs(h.vx) < 15) m.stuck += dt; else m.stuck = 0;
     if (m.stuck > 0.2 && (h.stance === 'stand' || !tp)) { s.down = false; b.tap(s, 'up'); } // уперся: спершу встати, далі — стрибок / залізти
+    // рампа підземного паркінгу ТЦ: частина ботів спускається, решта перестрибує й іде через зали
+    if (W.mall && h.onGround && !tp && h.stance === 'stand') {
+      if (m.garage == null) m.garage = Math.random() < 0.35;
+      const gp = W.pipes.find((q) => q.garage);
+      if (gp && !m.garage) for (const e of gp.exits) if (e.kind === 'ramp') {
+        const near = dir > 0 ? Math.min(e.tx, e.bx) - h.x : h.x - Math.max(e.tx, e.bx);
+        if (near > -4 && near < 160) s.sprint = true;
+        if (near > -4 && near < 14) b.tap(s, 'up');
+      }
+    }
     // міну на шляху перестрибнути
     if (h.onGround && G.mines.some((mi) => mi.arm <= 0 && (mi.x - h.x) * dir > 38 && (mi.x - h.x) * dir < 70 && Math.abs(mi.y - h.y) < 14)) {
       s.sprint = h.stamina > 0.1;

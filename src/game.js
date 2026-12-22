@@ -602,6 +602,7 @@ function moveHuman(h, dt) {
       h.y = s.y + s.h + d.h; h.vy = 0;
     }
   }
+  if (W.escs) rideEscalator(h, ox, prevY, dt);
   h.dropT -= dt;
 }
 
@@ -1512,10 +1513,11 @@ function updateBullets(dt) {
     b.life -= dt;
     let hit = b.life <= 0;
     const steps = Math.ceil((Math.hypot(b.vx, b.vy) * dt) / 10);
-    const list = solidsNear(W, b.x - 40, b.x + 40);
+    let list = solidsNear(W, b.x - 40, b.x + 40);
     for (let s = 0; s < steps && !hit; s++) {
       b.x += (b.vx * dt) / steps; b.y += (b.vy * dt) / steps;
       if (b.x < 0 || b.x > W.width || b.y < -100) { hit = true; break; }
+      if (W.mall) { const gl = glassAt(list, b.x, b.y); if (gl) { breakGlass(gl); list = list.filter((q) => q !== gl); } } // шибка розлітається, куля летить далі
       if (pointSolid(W, b.x, b.y, list)) { hit = true; G.parts.push({ type: 'spark', x: b.x, y: b.y, vx: rand(-60, 60), vy: rand(-120, 0), life: 0.25, max: 0.25 }); break; }
       for (const d of G.drones) {
         if (dist(b.x, b.y, d.x, d.y) >= DRONE_R + 3 || ally(b.owner, d)) continue;
@@ -1700,7 +1702,7 @@ function motoVertical(v, T, ny, dt) {
   }
 }
 // таран: перешкода руйнується; техніка без тарана — пошкоджена, після другої перешкоди — розбита
-const RAMMABLE = { hay: 1, log: 1, block: 1, sandbag: 1, wreck: 1, rubble: 1, bridge: 0 };
+const RAMMABLE = { pcar: 1, pvan: 1, planter: 1, bench: 1, gifts: 1, carts: 1, hay: 1, log: 1, block: 1, sandbag: 1, wreck: 1, rubble: 1, bridge: 0 };
 function ramObstacles(v, list) {
   const W = G.W, T = VEH[v.type];
   for (const s of list) {
@@ -2331,7 +2333,8 @@ function updateDrone(d, dt) {
   for (const s of solidsNear(W, d.x - 20, d.x + 20)) {
     const nx = clamp(d.x, s.x, s.x + s.w), ny = clamp(d.y, s.y, s.y + s.h);
     const dx = d.x - nx, dy = d.y - ny, dd = dx * dx + dy * dy;
-    if (dd >= DRONE_R * DRONE_R) continue;
+    if (dd >= DRONE_R * DRONE_R || s.dead) continue;
+    if (s.type === 'glass' && Math.hypot(d.vx, d.vy) > 150) { breakGlass(s); d.vx *= 0.55; d.vy *= 0.55; d.stunT = 0.15; continue; } // вибив шибку й летить далі
     if (dd === 0) { if (d.jammed || Math.hypot(d.vx, d.vy) > droneCrash(d)) { explodeDrone(d); return; } d.y = s.y - DRONE_R; d.vy = 0; continue; }
     const l = Math.sqrt(dd);
     const dot = (d.vx * dx + d.vy * dy) / l;
@@ -2427,6 +2430,7 @@ function explosion(x, y, power, radius, direct) {
 function craterAt(x, y, power, radius) {
   const W = G.W, g = gAt(W, x), big = power > 60;
   if (y < g - radius * 0.45 || y > g + 24) return; // високо в повітрі або під землею (тунель)
+  if (W.mall && x > W.mall.x0 - 20 && x < W.mall.x1 + 20) return; // бетонна підлога ТЦ — без вирв
   let r = big ? 46 : 26;
   if (x < r * 2 + 20 || x > W.width - r * 2 - 20) return;
   const ceilAt = (xx) => { let c = 1e9; for (const sp of W.pipes) if (xx > sp.a - 16 && xx < sp.b + 16) c = Math.min(c, tunFloor(W, sp, clamp(xx, sp.a, sp.b)) - tunH(sp)); return c; };
@@ -2467,6 +2471,7 @@ function hash01(n) { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return 
 // пролом у стінах, перекриттях і даху: вибиває шматок, трохи менший за радіус вибуху
 const BREACHABLE = { wall: 1, floor: 1, roof: 1 };
 function breachSolids(x, y, radius) {
+  shatterNear(x, y, radius * 1.3);
   const W = G.W, r = radius * 0.4;
   const bx0 = x - r * rand(0.85, 1.1), bx1 = x + r * rand(0.85, 1.1), by0 = y - r * rand(0.85, 1.1), by1 = y + r * rand(0.85, 1.1);
   const add = [], hitB = new Set();
@@ -2796,7 +2801,7 @@ function spawnPositionWeapon() {
   const spots = [];
   for (const c of W.covers) if (c.type === 'trench') spots.push(c.x + rand(0.25, 0.75) * c.w);
   for (const sp of W.hides) if (sp.type === 'bunker' && !sp.ruined && !sp.basement) spots.push(sp.x + pick([-1, 1]) * 34);
-  for (const b of W.backs) if (!b.ruined) spots.push({ x: b.x + b.w * rand(0.2, 0.8), y: b.y + b.h - randi(0, b.floors - 1) * FLOOR_H });
+  for (const b of W.backs) if (!b.ruined) spots.push({ x: b.x + b.w * rand(0.2, 0.8), y: b.y + b.h - randi(0, b.mall === 'atrium' ? 0 : b.floors - 1) * (b.fh || FLOOR_H) });
   for (const sp of W.pipes) if (sp.b - sp.a > 60) { const px = rand(sp.a + 20, sp.b - 20); spots.push({ x: px, y: tunFloor(W, sp, px) }); }
   // ближчі до людей позиції — частіше (але не просто під ногами)
   const ok = spots.map((s) => (typeof s === 'number' ? { x: s, y: surfaceY(W, s) } : s)).filter((s) => s.x > 60 && s.x < W.width - 60 && live.some((h) => Math.abs(h.x - s.x) > 100 && Math.abs(h.x - s.x) < 2400) &&

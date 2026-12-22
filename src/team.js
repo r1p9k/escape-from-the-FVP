@@ -28,9 +28,9 @@ function initTeam() {
     { kind: 'base', ref: B[0], x: B[0] ? B[0].x + B[0].w / 2 : W.start.x, owner: 0, team: 0, capT: 0, capTeam: -1, n: [0, 0], name: 'база синіх', acc: 'базу синіх' },
     { kind: 'base', ref: B[1], x: B[1] ? B[1].x + B[1].w / 2 : W.start2.x, owner: 1, team: 1, capT: 0, capTeam: -1, n: [0, 0], name: 'база жовтих', acc: 'базу жовтих' },
   ];
-  for (const b of W.backs) if (!b.base) G.objs.push({ kind: 'bld', ref: b, x: b.x + b.w / 2, owner: -1, capT: 0, capTeam: -1, n: [0, 0], name: 'будівля', acc: 'будівлю' });
+  for (const b of W.backs) if (!b.base) G.objs.push({ kind: 'bld', ref: b, x: b.x + b.w / 2, owner: -1, capT: 0, capTeam: -1, n: [0, 0], name: b.name || 'будівля', acc: b.acc || 'будівлю' });
   // підземні ходи (тунелі й колектори) — теж об'єкти з прапором
-  for (const sp of W.hides) if (sp.type === 'pipe') { const nm = sp.style === 'sewer' ? 'колектор' : 'тунель'; G.objs.push({ kind: 'tunnel', ref: sp, x: (sp.a + sp.b) / 2, owner: -1, capT: 0, capTeam: -1, n: [0, 0], name: nm, acc: nm }); }
+  for (const sp of W.hides) if (sp.type === 'pipe') { const nm = sp.garage ? 'підземний паркінг' : sp.style === 'sewer' ? 'колектор' : 'тунель'; G.objs.push({ kind: 'tunnel', ref: sp, x: (sp.a + sp.b) / 2, owner: -1, capT: 0, capTeam: -1, n: [0, 0], name: nm, acc: nm }); }
   G.objs.sort((a, b) => a.x - b.x);
 }
 // чи людина «тримає» об'єкт

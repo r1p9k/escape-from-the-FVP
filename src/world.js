@@ -67,7 +67,7 @@ const TUN_DEPTH = 52;   // підлога галереї під поверхне
 const TUN_H = 40;       // висота галереї (людина йде зігнувшись)
 const TUN_H_TALL = 64;  // високий хід — на повний зріст
 const TUN_DEPTH_TALL = 78;
-function tunH(sp) { return sp.tall ? TUN_H_TALL : TUN_H; }
+function tunH(sp) { return sp.hh ? sp.hh : sp.tall ? TUN_H_TALL : TUN_H; }
 const TUN_K = 1.2;      // нахил спуску (вертикаль на одиницю горизонталі): крутий — вузький отвір, легко перестрибнути
 const SHAFT_W = 24;     // ширина лазу з драбиною
 const BREAK_HITS = 3;   // скільки вибухів в одному місці обвалюють перекриття тунелю
@@ -428,17 +428,19 @@ function makeWorld(loc, seed, lenId, team) {
   const p1 = rand(0, 6.28), p2 = rand(0, 6.28);
   for (let i = 0; i < W.ground.length; i++) {
     const x = i * GS;
-    const amp = { fields: 34, forest: 22, city: 6 }[themeAt(x)];
+    const amp = { fields: 34, forest: 22, city: 6, mall: 3 }[themeAt(x)];
     W.ground[i] = BASE_G + Math.sin(x * 0.0009 + p1) * amp + Math.sin(x * 0.0029 + p2) * amp * 0.35;
   }
   // старт
   flatten(W, 60, 280);
   W.start = { x: 640 };
   W.start2 = { x: width - 640 }; // база правої команди (командний режим)
+  if (loc === 'mall') buildMall(W); // торговий центр посередині мапи
   let x = 1000;
   F.vehicle(W, x + 100, themeAt(x)); x += 300;
   if (team) F.vehicle(W, width - 1500, themeAt(width - 1500));
   while (x < width - 1100) {
+    if (W.mall && x > W.mall.x0 - 1060 && x < W.mall.x1 + 560) { x = W.mall.x1 + 560; continue; }
     const th = themeAt(x);
     const f = weighted(FEATURES[th]);
     x += F[f](W, x, th) + rand(140, 360);
@@ -499,6 +501,7 @@ function makeWorld(loc, seed, lenId, team) {
   const nPads = { normal: 2, long: 3, huge: 4 }[ML.id] || 2;
   const placePad = (x, t, n) => {
     const dir = t === 1 ? -1 : 1;
+    if (W.mall && x > W.mall.x0 - 520 && x < W.mall.x1 + 520) x = x < (W.mall.x0 + W.mall.x1) / 2 ? W.mall.x0 - 520 - n * 110 : W.mall.x1 + 520 + n * 110; // не всередині ТЦ
     for (let tries = 0; tries < 30 && solidsNear(W, x - 50, x + 50).some((so) => so.x < x + 50 && so.x + so.w > x - 50); tries++) x += 70 * dir;
     if (W.hides.some((h) => h.type !== 'pipe' && Math.abs(h.x - x) < 60)) x += 90 * dir;
     W.pads.push({ x, y: gAt(W, x), n, team: t });
@@ -558,8 +561,14 @@ function pointSolid(W, x, y, list) {
 }
 // пряма видимість (кулі та вибухи блокуються стінами й землею)
 function lineOfSight(W, x0, y0, x1, y1) {
-  const list = solidsNear(W, Math.min(x0, x1) - 1, Math.max(x0, x1) + 1);
-  const len = Math.hypot(x1 - x0, y1 - y0);
+  // лише те, що може перетнути промінь: за висотою і з потрібного боку від нього; крізь скло видно
+  const ya = Math.min(y0, y1), yb = Math.max(y0, y1), dx = x1 - x0, dy = y1 - y0;
+  const list = solidsNear(W, Math.min(x0, x1) - 1, Math.max(x0, x1) + 1).filter((s) => {
+    if (s.type === 'glass' || s.y > yb || s.y + s.h < ya) return false;
+    const a = dx * (s.y - y0), b = dx * (s.y + s.h - y0), c = dy * (s.x - x0), d = dy * (s.x + s.w - x0);
+    return Math.max(a, b) - Math.min(c, d) >= 0 && Math.min(a, b) - Math.max(c, d) <= 0;
+  });
+  const len = Math.hypot(dx, dy);
   const n = Math.ceil(len / 10);
   for (let i = 1; i < n; i++) {
     const t = i / n;
