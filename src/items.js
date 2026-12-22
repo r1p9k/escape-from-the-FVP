@@ -403,11 +403,11 @@ function uncovered(lo, hi, segs, min) {
 }
 // отвори будівлі: вікна й діри в бічних стінах, проломи в даху й перекриттях
 function bldGaps(b) {
-  const W = G.W, g = b.y + b.h, list = solidsNear(W, b.x - 2, b.x + b.w + 2), gaps = [];
+  const W = G.W, g = b.y + b.h, FH = b.fh || FLOOR_H, list = solidsNear(W, b.x - 2, b.x + b.w + 2), gaps = [];
   for (const side of [-1, 1]) {
     const wx = side < 0 ? b.x : b.x + b.w - BT, cx = wx + BT / 2;
     for (let k = 0; k < b.floors; k++) {
-      const yb = g - k * FLOOR_H, top = yb - FLOOR_H;
+      const yb = g - k * FH, top = yb - FH;
       const segs = list.filter((s) => !s.thin && s.x <= cx && s.x + s.w >= cx && s.y < yb && s.y + s.h > top).map((s) => [s.y, s.y + s.h]);
       for (const [y0, y1] of uncovered(top, yb, segs, 12)) gaps.push({ kind: 'side', side, x: wx, y: y0, w: BT, h: y1 - y0, k, door: k === 0 && y1 >= yb - 1 });
     }
@@ -416,9 +416,9 @@ function bldGaps(b) {
   const rsegs = list.filter((s) => !s.thin && s.y <= ry && s.y + s.h >= ry).map((s) => [s.x, s.x + s.w]);
   for (const [x0, x1] of uncovered(b.x, b.x + b.w, rsegs, 12)) gaps.push({ kind: 'roof', x: x0, y: b.y - 14, w: x1 - x0, h: 14 });
   for (let k = 1; k < b.floors; k++) {
-    const y = g - k * FLOOR_H;
+    const y = g - k * FH;
     const fsegs = list.filter((s) => s.y <= y + 5 && s.y + s.h >= y + 5).map((s) => [s.x, s.x + s.w]);
-    for (const [x0, x1] of uncovered(b.x + BT, b.x + b.w - BT, fsegs, 12)) gaps.push({ kind: 'floor', x: x0, y, w: x1 - x0, h: 10, k });
+    for (const [x0, x1] of uncovered(b.x + BT, b.x + b.w - BT, fsegs, 12)) if (!b.open || !b.open.some((o) => o.k === k && x0 > o.a - 12 && x1 < o.b + 12)) gaps.push({ kind: 'floor', x: x0, y, w: x1 - x0, h: 10, k });
   }
   return gaps;
 }
@@ -438,8 +438,8 @@ function nearGap(h, b, mount) {
       const inX = (m) => h.x > gp.x - m && h.x < gp.x + gp.w + m;
       const dx = Math.max(0, gp.x - h.x, h.x - gp.x - gp.w);
       if (gp.kind === 'roof') {
-        if ((Math.abs(h.y - gp.y) < 6 && inX(30)) || (Math.abs(h.y - (b.y + FLOOR_H)) < 6 && inX(10))) d = dx + 5;
-      } else if ((Math.abs(h.y - gp.y) < 6 && inX(30)) || (Math.abs(h.y - (gp.y + FLOOR_H)) < 6 && inX(10))) d = dx + 5;
+        if ((Math.abs(h.y - gp.y) < 6 && inX(30)) || (Math.abs(h.y - (b.y + (b.fh || FLOOR_H))) < 6 && inX(10))) d = dx + 5;
+      } else if ((Math.abs(h.y - gp.y) < 6 && inX(30)) || (Math.abs(h.y - (gp.y + (b.fh || FLOOR_H))) < 6 && inX(10))) d = dx + 5;
     }
     if (d < bd) { bd = d; best = gp; }
   }

@@ -103,18 +103,18 @@ function drawCraterEdges(ctx, W, q) {
 }
 // ґрунт: текстура смугами, що йдуть за рельєфом (трава завжди на поверхні)
 function drawArtGround(ctx, W, x0, x1, bottom, theme) {
-  const img = ART.ground, G0 = ART_GROUND, k = G0.k, step = G0.step;
+  const mall = !!(W.mall && ART.mground), img = mall ? ART.mground : ART.ground, G0 = mall ? MALL_GROUND : ART_GROUND, k = G0.k, step = G0.step;
   const tw = img.width * k, sw = step / k;
   x0 = Math.max(0, Math.floor(x0 / step) * step); x1 = Math.min(W.width, x1);
   // глибше за текстуру — темний ґрунт
   ctx.beginPath(); ctx.moveTo(x0, bottom);
   for (let x = x0; x <= x1 + GS; x += GS) ctx.lineTo(x, gAt(W, x) + 60);
   ctx.lineTo(x1 + GS, bottom); ctx.closePath();
-  ctx.fillStyle = '#2e2a21'; ctx.fill();
+  ctx.fillStyle = mall ? '#2b1f18' : '#2e2a21'; ctx.fill();
   const top = G0.surf * k, hgt = img.height * k;
   // кожна смуга нахилена під схил — край землі суцільний навіть в окопах
   const m = ctx.getTransform(), S = m.a, CR = W.craters || [];
-  const BARE = 250; // рядок текстури, з якого починається бурий ґрунт (нижче трави й дерну)
+  const BARE = mall ? MALL_BARE : 250; // рядок текстури, з якого починається бурий ґрунт (нижче трави й дерну)
   for (let x = x0; x <= x1; x += step) {
     const ya = gAt(W, x), yb = gAt(W, x + step), slope = (yb - ya) / step;
     const u = (((x % tw) + tw) % tw) / k;
@@ -207,7 +207,8 @@ function renderView(ctx, vp, p, t) {
   ctx.save();
   ctx.beginPath(); ctx.rect(vp.x, vp.y, vp.w, vp.h); ctx.clip();
   // небо
-  if (ART.sky && ART.far && ART.near) drawArtBackground(ctx, vp, cx, cy, s);
+  if (W.mall) drawMallSky(ctx, vp, cx, cy, s, t);
+  else if (ART.sky && ART.far && ART.near) drawArtBackground(ctx, vp, cx, cy, s);
   else {
     const sky = ctx.createLinearGradient(0, vp.y, 0, vp.y + vp.h);
     sky.addColorStop(0, theme.sky[0]); sky.addColorStop(1, theme.sky[1]);
@@ -229,14 +230,15 @@ function renderView(ctx, vp, p, t) {
   ctx.scale(s, s);
   const x0 = cx - 120, x1 = cx + viewW + 120;
   const inX = (a, b) => b >= x0 && a <= x1;
+  if (W.mall) MALL_VIEW = [x0, x1];
 
-  for (const b of W.backs) if (inX(b.x, b.x + b.w)) { if (b.ruined) { drawRuinPile(ctx, b); continue; } drawBack(ctx, b); if (b.net) drawNet(ctx, b.x + 8, b.y + 6, b.w - 16, Math.min(b.h - 12, 2 * FLOOR_H), b.x, true); }
+  for (const b of W.backs) if (inX(b.x, b.x + b.w)) { if (b.ruined) { drawRuinPile(ctx, b); continue; } drawBack(ctx, b); if (b.net) drawNet(ctx, b.x + 8, b.y + 6, b.w - 16, Math.min(b.h - 12, 2 * (b.fh || FLOOR_H)), b.x, true); }
   for (const tr of W.trees) if (inX(tr.x - 60, tr.x + 60)) drawTrunk(ctx, tr);
   for (const d of W.decor) if (d.type === 'road' && inX(d.x, d.x + d.w)) drawDecor(ctx, d, W);
   const netHidden = (sp) => sp.net && isDrone && !droneHovering(drone, sp.x, sp.y - 10);
   for (const sp of W.hides) if (sp.type !== 'pipe' && inX(sp.x - 40, sp.x + 40) && !netHidden(sp)) drawHideBack(ctx, sp);
   drawGround(ctx, W, x0, x1, cy + viewH + 20, theme);
-  drawGrassTufts(ctx, W, x0, x1);
+  if (W.mall) { drawMallFloor(ctx, W, x0, x1); drawMallDecor(ctx, W, x0, x1, t); } else drawGrassTufts(ctx, W, x0, x1);
   for (const r of W.rocks || []) if (inX(r.a - 20, r.b + 20)) drawRock(ctx, r, W);
   const knowP = (sp) => tunnelKnown(sp, p, isDrone, drone);
   for (const sp of W.pipes) if (inX(sp.x0, sp.x1)) drawTunnel(ctx, sp, W, x0, x1, knowP(sp));
@@ -245,6 +247,7 @@ function renderView(ctx, vp, p, t) {
   for (const pd of W.pads) if (inX(pd.x - 60, pd.x + 60)) drawPad(ctx, pd, t);
   if (G.mode === 'team') for (const o of G.objs) if (inX(o.x - 220, o.x + 220)) drawObjFlag(ctx, o, t);
   for (const sd of solidsNear(W, x0, x1)) drawSolid(ctx, sd, t);
+  if (W.mall) { drawMallRails(ctx, W, x0, x1); drawEscalators(ctx, W, x0, x1, t); }
   for (const l of W.ladders) if (inX(l.x - 15, l.x + 15) && !(l.sp && !knowP(l.sp))) drawLadder(ctx, l); // драбина в невідомому лазі не видна
   for (const s of W.shops) if (!s.b.ruined && inX(s.b.x - 20, s.b.x + s.b.w + 20)) drawGarage(ctx, s);
   for (const s of W.shops) if (!s.b.ruined && inX(s.x - 40, s.x + 40)) drawShop(ctx, s, human);
@@ -404,6 +407,7 @@ function renderView(ctx, vp, p, t) {
   }
   ctx.restore();
 
+  if (W.mall && !(isDrone && drone && drone.y > gAt(W, drone.x) + 2)) drawMallSnow(ctx, vp, cx, cy, s, t, 1);
   const toScreen = (x, y) => ({ x: vp.x + (x - cx) * s, y: vp.y + (y - cy) * s });
   if (isDrone) drawDroneHud(ctx, vp, p, toScreen, t, s);
   else drawHumanHud(ctx, vp, p, t);
@@ -474,6 +478,7 @@ function drawGround(ctx, W, x0, x1, bottom, theme) {
 }
 
 function drawBack(ctx, b) {
+  if (b.mall) { drawMallBack(ctx, b); return; }
   ctx.fillStyle = ispPattern(ctx, 't_interior') || '#5a5550'; ctx.fillRect(b.x, b.y, b.w, b.h);
   ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 1;
   ctx.beginPath();
@@ -489,7 +494,7 @@ function drawBack(ctx, b) {
 }
 
 // дерево зі спрайта: увесь стовбур і крона — позаду людей; крона ще раз (напівпрозора) — попереду
-function treeSpr(tr) { return tr.kind === 'poplar' ? 'poplar' : hash(tr.seed * 77) < 0.16 ? 'deadtree' : hash(tr.seed * 31) < 0.5 ? 'oak1' : 'oak2'; }
+function treeSpr(tr) { return tr.kind === 'fir' ? 'fir' : tr.kind === 'poplar' ? 'poplar' : hash(tr.seed * 77) < 0.16 ? 'deadtree' : hash(tr.seed * 31) < 0.5 ? 'oak1' : 'oak2'; }
 function treeDraw(ctx, tr, crownOnly, a) {
   const n = treeSpr(tr), P = ISP.parts[n];
   if (!P) return false;
@@ -671,6 +676,7 @@ function drawRock(ctx, r, W) {
 // тунель — порожнина в землі: малюється за тими самими проміжками, що й фізика
 // чи знає глядач планування ходу: люди — якщо хтось зі своїх туди заходив; дрон — лише якщо сам залітав
 function tunnelKnown(sp, p, isDrone, drone) {
+  if (sp.garage) return true; // підземний паркінг ТЦ видно всім
   if (isDrone) return !!(drone && pipeAt(G.W, drone.x, drone.y + DRONE_R - 2) === sp) || !!(p.knownPipes && p.knownPipes.has(sp));
   return !!(sp.known && sp.known[sideKey(p)]);
 }
@@ -708,6 +714,7 @@ function drawTunnel(ctx, sp, W, x0, x1, known) {
     for (const [t, b] of iv) { const top = Math.max(t, g - 1); if (b > top) ctx.rect(x, top, 3.5, b - top + 2); }
   }
   ctx.fill();
+  if (sp.garage) drawGarageHall(ctx, sp, lo, hi);
   const fl = (x) => tunFloor(W, sp, x), br = (x) => sp.breaks && sp.breaks.some((q) => x >= q.a - 2 && x <= q.b + 2);
   const ga = Math.max(sp.a, lo), gb = Math.min(sp.b, hi);
   // стеля й підлога галереї
@@ -825,6 +832,7 @@ function drawSolid(ctx, s, t) {
 const SOLID_SPR = { hay: 'hay', log: 'logs', block: 'jersey', wreck: 'wreck', rubble: 'rubble', plywood: 'plywood' };
 const SOLID_TEX = { wall: ['t_brick', 0.12], floor: ['t_slab', 0], roof: ['t_concrete', 0.1], shelter: ['t_concrete', 0] };
 function drawSolidBody(ctx, s, t) {
+  if (s.bld && s.bld.mall && drawMallSolid(ctx, s)) return;
   if (SOLID_SPR[s.type] && ispRect(ctx, SOLID_SPR[s.type], s.x, s.y, s.w, s.h, true, s.type === 'plywood' ? 1 : (hash(s.x) > 0.5 ? 1 : -1))) return;
   const tx = SOLID_TEX[s.type], pat = tx && ispPattern(ctx, tx[0]);
   if (pat && s.type !== 'shelter') {
