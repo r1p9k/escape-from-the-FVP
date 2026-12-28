@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://bilka.romaniv.workers.dev; base-uri 'none'; form-action 'self'">
+<meta name="robots" content="noindex">
+<meta name="bilka-api" content="https://bilka.romaniv.workers.dev/api/">
+<title>Білка на гілці</title>
+<meta name="claude:search" content="Клавіатурний тренажер і навчальна програма з української абетки: 46 коротких рівнів від літер до складів і слів. Дитина друкує те, що бачить, а тривимірна руда білочка біжить гілками осіннього лісу, стрибає й ловить жолуді. Є вхід з іменем і паролем та збереження прогресу. Typing game, touch typing trainer, learn to read Ukrainian, 3D endless runner with a squirrel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--cream:#fff3dc;--bark:#4b2a16;--ink:#2e180b;--fox:#e2601a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#33564a;color:var(--ink);font:400 17px/1.4 Andika,"Trebuchet MS",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 55%,rgba(10,26,20,.42))}
+header{position:fixed;z-index:3;inset:14px 16px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
+header>*{pointer-events:auto}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+#lvl{min-height:52px;padding:0 20px;border-radius:26px;background:var(--cream);box-shadow:0 3px 0 #b98d5a;font-weight:700;white-space:nowrap}
+#who{height:52px;max-width:170px;padding:0 18px;border-radius:26px;background:var(--cream);box-shadow:0 3px 0 #b98d5a;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#track{position:fixed;z-index:3;inset:0 0 auto;height:8px;background:rgba(46,24,11,.35)}#bar{height:100%;width:0;background:var(--fox);border-radius:0 4px 4px 0;transition:width .25s}
+.r{display:flex;gap:10px}
+#score,#snd{height:52px;border-radius:26px;background:var(--cream);box-shadow:0 3px 0 #b98d5a;display:flex;align-items:center;justify-content:center;gap:8px}
+#score{padding:0 18px 0 12px;font-weight:700;font-size:22px}
+#score.pop{animation:pop .4s}
+#snd{width:52px;padding:0}
+#snd[aria-pressed=false] .w{display:none}#snd[aria-pressed=true] .x{display:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+main{position:fixed;z-index:2;inset:clamp(84px,12vh,118px) 0 auto;overflow:hidden;padding:12px 0 30px;pointer-events:none;-webkit-mask:linear-gradient(90deg,#000 82%,transparent);mask:linear-gradient(90deg,#000 82%,transparent)}
+.carded main,.carded #kb{display:none}
+#row{display:flex;align-items:center;gap:clamp(22px,3.4vw,44px);padding-left:max(18px,calc(50vw - 300px));width:max-content}
+#row.slide{animation:slide .24s cubic-bezier(.2,.8,.3,1)}
+.word{display:flex;gap:clamp(4px,.9vw,10px)}
+.word span{--s:min(clamp(76px,14.5vh,118px),calc((100vw - 60px)/var(--n) - 5px));flex:none;width:var(--s);height:var(--s);display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:calc(var(--s)*.62);line-height:1;padding-bottom:.06em;
+ background:radial-gradient(circle,transparent 0 30%,#e3bb84 31% 32.5%,transparent 34% 44%,#e3bb84 45% 46.5%,transparent 48% 57%,#dcb077 58% 60%,transparent 61%),#f8dfb4;border:calc(var(--s)*.055) solid var(--bark);box-shadow:0 6px 0 #2c170a}
+.next span{--s:clamp(48px,8.6vh,70px)}
+.word .now{outline:5px solid #fff;outline-offset:1px}
+.word .ok{background:var(--fox);color:#fff;transform:translateY(6px);box-shadow:0 1px 0 #2c170a;transition:transform .12s}
+.word .no{animation:no .34s}
+#kb{position:fixed;z-index:3;left:50%;bottom:12px;width:min(640px,calc(100% - 16px));transform:translate(-50%,130%);transition:transform .3s;display:grid;gap:5px}
+#kb.on{transform:translate(-50%,0)}
+#kb div{display:flex;gap:4px;justify-content:center}
+#kb button{flex:0 1 48px;height:44px;padding:0;border-radius:10px;background:rgba(255,243,220,.9);font-weight:700;font-size:19px;box-shadow:0 2px 0 #8d6538}
+#kb .hit{background:var(--fox);color:#fff;transform:translateY(-3px);box-shadow:0 5px 0 #8a3208}
+.card{position:fixed;z-index:4;right:max(16px,6vw);top:50%;transform:translateY(-46%);width:min(460px,calc(100% - 32px));max-height:calc(100% - 110px);overflow:auto;padding:28px 30px 30px;border-radius:34px;background:var(--cream);border:7px solid var(--bark);box-shadow:0 9px 0 #2c170a}
+.card[hidden],[hidden]{display:none!important}
+.card h2{margin:0 0 16px;font-size:36px;line-height:1.08;text-wrap:balance}.card p{margin:0 0 18px}.card .kind{margin:0 0 4px;font-weight:700;color:#a13f0a}
+.big{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+.big span{min-width:84px;height:84px;padding:0 14px .05em;display:grid;place-items:center;border-radius:42px;background:var(--fox);color:#fff;font-weight:700;font-size:52px;line-height:1}
+.big span:nth-child(n+7),.big:has(:nth-child(7)) span{min-width:52px;height:52px;font-size:30px;padding:0 8px .05em;border-radius:26px}
+.big .wide{min-width:0;height:54px;font-size:28px;border-radius:27px;padding:0 18px}
+.go{min-height:58px;padding:0 30px;border-radius:29px;background:var(--fox);color:#fff;font-weight:700;font-size:21px;box-shadow:0 5px 0 #8a3208}
+.go:active{transform:translateY(4px);box-shadow:0 1px 0 #8a3208}
+.alt{min-height:48px;padding:0 20px;border-radius:24px;background:#f0d9ae;font-weight:700}
+.acts{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+button:disabled{opacity:.55;cursor:default}.card button:focus-visible,input:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+label{display:block;font-weight:700;margin-bottom:14px}
+input{display:block;width:100%;height:54px;margin-top:4px;padding:0 18px;border:3px solid #c99b62;border-radius:18px;background:#fff;color:var(--ink);font:inherit;font-size:20px}
+#msg2:empty,#sync:empty{display:none}#msg2{font-weight:700;color:#8f2f05}#login .small{font-size:15px;margin:18px 0 0}
+#dStars{display:block;width:190px;height:60px;margin-bottom:14px}#dStars path{fill:#e7cfa3}#dStars .on{fill:#f0a01c}
+#map{width:min(680px,calc(100% - 32px))}#map header{position:static;margin-bottom:12px;align-items:center}#map h2{margin:0}
+#abc{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}#abc span{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;font-weight:700;background:#f0dfbd;color:#8b7355}#abc .ok{background:#4c8a2b;color:#fff}#abc .weak{background:#f0a01c;color:var(--ink)}
+#levels{list-style:none;margin:0;padding:0}#levels li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-top:2px solid #ecd3a4}#levels b{font-size:22px}#levels div{display:flex;flex-wrap:wrap;gap:6px}
+#levels button{flex:1 1 84px;min-height:50px;padding:4px 8px;border-radius:14px;background:#f0d9ae;font-weight:700;line-height:1.15}#levels i{display:block;font:400 14px/1.2 inherit;font-style:normal}#levels .cur{background:var(--fox);color:#fff}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#33564a;color:var(--cream);font-weight:700;font-size:26px;text-align:center;padding:24px;transition:opacity .7s}
+.ready #load{opacity:0;pointer-events:none}
+@keyframes slide{from{transform:translateX(90px)}}
+@keyframes pop{40%{transform:scale(1.18)}}
+@keyframes no{25%{translate:-9px}50%{translate:8px}75%{translate:-5px}}
+@media(max-width:760px){.card{right:16px;left:16px;width:auto!important;top:auto;bottom:20px;transform:none;padding:20px 20px 24px;border-width:6px;max-height:calc(100% - 100px)}.card h2{font-size:32px}}
+@media(max-width:560px){main{-webkit-mask:linear-gradient(90deg,#000 93%,transparent);mask:linear-gradient(90deg,#000 93%,transparent)}.word span{--s:min(84px,calc((100vw - 40px)/(var(--n) + .9) - 5px))}.next span{--s:min(50px,calc((100vw - 40px)/(var(--n) + .9)))}#row{gap:16px}header{inset:18px 10px auto;gap:6px}#lvl,#who,#score,#snd{height:46px;min-height:46px}#lvl{padding:0 14px}#who{padding:0 12px;max-width:92px;font-size:15px}#score{padding:0 12px 0 8px;font-size:19px}#snd{width:46px}.r{gap:6px}#kb button{font-size:17px;border-radius:8px}}
+@media(max-height:520px){main{inset-block-start:58px}.word span{--s:64px}.next span{--s:42px}#kb button{height:34px}.card{top:8px;bottom:8px;transform:none;max-height:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/three.js","three/addons/":"./lib/addons/"}}</script>
+</head>
+<body>
+<canvas id="c" aria-label="Білка біжить гілками лісу"></canvas>
+<div id="track" aria-hidden="true"><div id="bar"></div></div>
+<header>
+ <button id="lvl" type="button" aria-label="Уся програма"><span id="lvlN">Рівень 1</span></button>
+ <div class="r">
+  <div id="score" aria-label="Жолуді"><svg width="26" height="30" viewBox="0 0 26 30" aria-hidden="true"><path d="M4 12h18c0 9-5 14-9 17-4-3-9-8-9-17z" fill="#e89a1c"/><path d="M7 13c0 6 2 10 5 13-1-5-1-9 0-13z" fill="#ffd06a"/><path d="M2 12c0-5 5-8 11-8s11 3 11 8c0 2-22 2-22 0z" fill="#7a4522"/><path d="M12 5V1h3v4z" fill="#4b2a16"/></svg><span id="n">0</span></div>
+  <button id="who" type="button"><span id="whoName">Увійти</span></button>
+  <button id="snd" type="button" aria-label="Звук" aria-pressed="true"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10v6h4l6 5V5L7 10z" fill="currentColor" stroke-linejoin="round"/><path class="w" d="M17 9.5c2 2 2 5 0 7M20 6.500c4 4 4 9 0 13"/><path class="x" d="M17.500 10l6 6m0-6l-6 6"/></svg></button>
+ </div>
+</header>
+<main><div id="row" aria-live="polite"></div></main>
+<section class="card" id="login" hidden>
+ <h2 id="hi">Хто грає?</h2>
+ <form id="auth">
+  <label for="name">Ім’я<input id="name" name="username" autocomplete="username" maxlength="24" autocapitalize="words" spellcheck="false"></label>
+  <label for="pass">Пароль<input id="pass" name="password" type="password" autocomplete="current-password" maxlength="60"></label>
+  <p id="msg2" role="status"></p>
+  <div class="acts"><button class="go" id="in">Увійти</button><button class="alt" id="create" type="button" hidden>Створити гравця</button></div>
+ </form>
+ <p id="sync"></p>
+ <div class="acts" style="margin-top:16px"><button class="alt" id="guest" type="button">Грати без входу</button><button class="alt" id="logout" type="button" hidden>Інший гравець</button></div>
+ <p class="small">Увійди з тим самим ім’ям на іншому пристрої, і прогрес підтягнеться. Не використовуй пароль від пошти чи банку.</p>
+</section>
+<section class="card" id="intro" hidden>
+ <p class="kind" id="iKind"></p><h2 id="iTitle"></h2><div class="big" id="iLetters"></div><p id="iNote"></p>
+ <button class="go" id="play" type="button" data-go>Почати</button>
+</section>
+<section class="card" id="done" hidden>
+ <svg id="dStars" viewBox="0 0 190 60" role="img"><path d="M30 3l8 17 19 2-14 13 4 19-17-10-17 10 4-19L3 22l19-2z"/><path d="M95 3l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z"/><path d="M160 3l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z"/></svg>
+ <h2 id="dTitle"></h2><div class="big" id="dLetters"></div><p id="dNote"></p>
+ <div class="acts"><button class="go" id="forward" type="button" data-go>Далі</button><button class="alt" id="again" type="button">Ще раз</button></div>
+</section>
+<section class="card" id="map" hidden>
+ <header><h2>Уся програма</h2><button class="alt" id="mapClose" type="button">Закрити</button></header>
+ <p>Зелені літери вже знайомі, жовті ще тренуємо.</p><div id="abc"></div><ol id="levels"></ol>
+</section>
+<div id="kb"></div>
+<div id="load"><span id="msg">Білочка прокидається…</span></div>
+<script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('msg').textContent='Не вдалося запустити 3D. Онови сторінку або відкрий її в іншому браузері.'},true)</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

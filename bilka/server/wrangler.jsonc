@@ -1,0 +1,10 @@
+{
+  "name": "bilka",
+  "main": "index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "vars": { "ORIGIN": "https://r1p9k.github.io", "GAME": "https://r1p9k.github.io/escape-from-the-FVP/bilka/" },
+  "durable_objects": { "bindings": [{ "name": "PLAYERS", "class_name": "Player" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Player"] }]
+}
