@@ -3,6 +3,8 @@
 import * as THREE from 'three';
 import { clamp, lerp, smooth, rng, uTime, NOISE, SUN } from './common.js';
 
+import { uBark, BARK_U, BARK_V } from './trees.js';
+
 const TAU = Math.PI * 2;
 const LOOP = 3;                 // піврозмах ділянки, де білка оббігає гілку
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -29,28 +31,23 @@ const bendLeaf = sh => {
 
 function barkMaterial(uQ) {
   return patch(new THREE.MeshStandardMaterial({ roughness: .93 }), uQ, 'bark', sh => {
-    bendBark(sh);
-    sh.vertexShader = 'varying vec2 vBk; varying vec3 vON; varying float vCut; attribute float aCut;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvBk=uv; vON=objectNormal; vCut=aCut;');
-    sh.fragmentShader = `varying vec2 vBk; varying vec3 vON; varying float vCut; ${NOISE}
-      float barkH(vec2 p){ p.y+=.16*(vn(p*vec2(1.3,1.9))-.5)+.05*(vn(p*vec2(4.,6.))-.5);
-        float a=abs(vs(vec2(p.x*1.3,p.y*7.))*2.-1.),b=abs(vs(vec2(p.x*2.7+5.,p.y*15.))*2.-1.),c=vs(vec2(p.x*9.,p.y*46.));
-        return smoothstep(.02,.42,a)*.55+smoothstep(.0,.5,b)*.27+c*.18; }
-      float mossH(vec2 p){ return vn(p*38.)*.6+vn(p*81.)*.4; }
+    bendBark(sh); sh.uniforms.uBark = uBark;
+    sh.vertexShader = 'varying vec2 vBk; varying vec3 vON,vLP; varying float vCut; attribute float aCut;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvBk=uv; vON=objectNormal; vLP=position; vCut=aCut;');
+    sh.fragmentShader = `uniform sampler2D uBark; varying vec2 vBk; varying vec3 vON,vLP; varying float vCut; ${NOISE}
+      float mossH(vec2 p){ return vn(p*19.)*.6+vn(p*43.)*.4; }
       ` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
-          float bh=barkH(vBk);
-          float moss=smoothstep(.15,.8,vON.y+vn(vBk*vec2(1.3,3.))*1.1-.62)*smoothstep(.25,.7,vn(vBk*vec2(.55,1.4)+9.));
-          vec3 bk=mix(vec3(.045,.024,.016),vec3(.36,.225,.135),bh);
-          bk=mix(bk,vec3(.36,.33,.25),smoothstep(.62,.8,vn(vBk*vec2(2.1,4.)+30.))*.45*bh);
-          bk=mix(bk,mix(vec3(.035,.085,.012),vec3(.27,.40,.06),smoothstep(.15,.85,mossH(vBk))),moss*.9);
+          vec4 bt=texture2D(uBark,vBk); vec2 mp=vBk*vec2(3.4,1.7); float tint=vn(mp*.8+3.)*.6+vn(mp*2.3)*.4;
+          // мох росте згори й заповзає в борозни
+          float moss=smoothstep(.30,.95,vON.y+(vn(mp*vec2(.9,2.2))-.5)*1.5+(vn(mp*5.)-.5)*.5-(bt.r-.5)*.55)*smoothstep(.34,.62,vn(mp*vec2(.33,.6)+9.));
+          vec3 bk=mix(vec3(.075,.044,.029),vec3(.36,.23,.142),smoothstep(.08,.95,bt.r))*(.72+.55*tint);
+          bk=mix(bk,vec3(.34,.33,.25),smoothstep(.55,.8,bt.g*.6+tint*.4)*.38*bt.r);
+          float mh=mossH(mp); bk=mix(bk,mix(vec3(.030,.075,.012),vec3(.25,.37,.06),smoothstep(.2,.8,mh))*(.7+.6*tint),moss*.93);
           float ring=.5+.5*sin(length(vBk)*90.);
           bk=mix(bk,mix(vec3(.55,.33,.16),vec3(.80,.56,.32),ring),vCut);
           diffuseColor.rgb=bk;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          { // рельєф рахується точно в кожному пікселі, тому немає блоків 2×2
-            float px=length(fwidth(vBk)), fade=1.-smoothstep(.012,.05,px), ms=moss*(1.-smoothstep(.004,.016,px)); vec2 e=vec2(max(.0035,px),0.);
-            float h0=barkH(vBk)*.05*(1.-moss*.7)+ms*.022*mossH(vBk); vec2 gr=vec2(barkH(vBk+e.xy)*.05*(1.-moss*.7)+ms*.022*mossH(vBk+e.xy)-h0,barkH(vBk+e.yx)*.05*(1.-moss*.7)+ms*.022*mossH(vBk+e.yx)-h0)/e.x*fade*(1.-vCut);
-            float hx=dot(gr,dFdx(vBk)),hy=dot(gr,dFdy(vBk));
+          { vec2 gr=(bt.ba-.5)*160.*.030*(1.-moss*.75)*(1.-vCut); float hx=dot(gr,dFdx(vBk)),hy=dot(gr,dFdy(vBk));
             vec3 P=-vViewPosition; vec3 sx=dFdx(P),sy=dFdy(P);
             vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1)*faceDirection;
             vec3 nn=abs(dt)*normal-sign(dt)*(hx*r1+hy*r2); float nl=dot(nn,nn); if(nl>1e-20&&nl<1e20) normal=nn/sqrt(nl); }`);
@@ -74,10 +71,10 @@ const depthMat = (uQ, key, edit) => patch(new THREE.MeshDepthMaterial({ depthPac
 
 /* ---------- листок дуба ---------- */
 export const leafGeometry = (() => {
-  const w = [.02, .035, .17, .11, .27, .17, .33, .20, .27, .13, .02], pos = [], uv = [], idx = [];
+  const n = 14, w = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; if (t < .12) return .016; const k = (t - .12) / .88; return .016 + .36 * Math.pow(Math.sin(Math.PI * Math.pow(k, .8)), .75) * (.56 + .44 * Math.pow(Math.abs(Math.sin(k * Math.PI * 3.5 + .35)), .8)); }), pos = [], uv = [], idx = [];
   w.forEach((hw, i) => {
     const t = i / (w.length - 1), y = -.28 * t * t;
-    for (const s of [-1, 0, 1]) { pos.push(t - (s ? .035 : 0), y + Math.abs(s) * hw * .35, s * hw); uv.push(t, s * hw * 2); }
+    for (const s of [-1, 0, 1]) { pos.push(t + (s ? .05 * hw / .3 : 0), y + Math.abs(s) * hw * .35, s * hw); uv.push(t, s * hw * 2); }
     if (i) for (let k = 0; k < 2; k++) { const a = (i - 1) * 3 + k, b = a + 3; idx.push(a, a + 1, b, a + 1, b + 1, b); }
   });
   const g = new THREE.BufferGeometry();
@@ -117,17 +114,18 @@ class Bark {
   constructor() { this.p = []; this.n = []; this.uv = []; this.b = []; this.c = []; this.i = []; }
   // труба вздовж точок pts[{c:Vector3,r}], bend(point) → [ліво, право]
   tube(pts, seg, bend, rough = .07, seed = 0) {
-    const base = this.p.length / 3, up = V(0, 0, 1), T = V(), A = V(), B = V(), N = V(); let len = 0;
+    const base = this.p.length / 3, up = V(0, 0, 1), T = V(), A = V(), B = V(), N = V(), S = V(), reps = Math.max(1, Math.round(TAU * Math.max(...pts.map(q => q.r)) * .85 / BARK_V)); let len = 0;
+    const bump = (a, l) => rough * (Math.sin(a * 5 + l * .9 + seed) * .5 + Math.sin(a * 3 - l * 1.7 + seed * 2) * .4 + Math.sin(a * 8 + l * 2.6) * .25), e = .01;
     pts.forEach((q, k) => {
-      T.subVectors(pts[Math.min(k + 1, pts.length - 1)].c, pts[Math.max(k - 1, 0)].c).normalize();
+      const p0 = pts[Math.max(k - 1, 0)], p1 = pts[Math.min(k + 1, pts.length - 1)]; T.subVectors(p1.c, p0.c); const slope = (p1.r - p0.r) / Math.max(T.length(), 1e-4); T.normalize();
       if (k) len += q.c.distanceTo(pts[k - 1].c);
       A.crossVectors(T, Math.abs(T.z) > .95 ? V(1, 0, 0) : up).normalize(); B.crossVectors(A, T).normalize();
       const bn = bend(q.c);
       for (let j = 0; j <= seg; j++) {
-        const a = j / seg * TAU, rr = q.r * (1 + rough * (Math.sin(a * 5 + len * .9 + seed) * .5 + Math.sin(a * 3 - len * 1.7 + seed * 2) * .4 + Math.sin(a * 9 + len * 2.6) * .25));
-        N.copy(A).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a));
-        this.p.push(q.c.x + N.x * rr, q.c.y + N.y * rr, q.c.z + N.z * rr); this.n.push(N.x, N.y, N.z);
-        this.uv.push(len + seed * 3.1, a * Math.max(q.r, .12)); this.b.push(bn[0], bn[1]); this.c.push(0);
+        const a = j / seg * TAU, h = bump(a, len), rr = q.r * (1 + h), da = (bump(a + e, len) - h) / e, dl = q.r * (bump(a, len + e) - h) / e + slope;
+        N.copy(A).multiplyScalar(Math.cos(a)).addScaledVector(B, Math.sin(a)); S.copy(A).multiplyScalar(-Math.sin(a)).addScaledVector(B, Math.cos(a));
+        this.p.push(q.c.x + N.x * rr, q.c.y + N.y * rr, q.c.z + N.z * rr); N.addScaledVector(S, -da).addScaledVector(T, -clamp(dl, -1, 1)).normalize(); this.n.push(N.x, N.y, N.z);
+        this.uv.push(len / BARK_U + seed * .37, j / seg * reps + .06 * Math.sin(len * .8 + seed)); this.b.push(bn[0], bn[1]); this.c.push(0);
         if (k && j < seg) { const o = base + (k - 1) * (seg + 1) + j, u = o + seg + 1; this.i.push(o, u, o + 1, o + 1, u, u + 1); }
       }
     });
@@ -188,18 +186,18 @@ class Branch {
     // сама гілка, з тонкими кінчиками далі за ділянку бігу
     const pts = []; for (let x = this.a - 1.7; x <= this.b + 1.7001; x += .14) {
       const over = Math.max(this.a - x, x - this.b, 0); pts.push({ c: cen(x), r: this.r(x) * (over ? lerp(1, .1, Math.pow(over / 1.7, .8)) : 1) }); }
-    bark.tube(pts, 26, bend, .055, this.ph);
+    bark.tube(pts, 40, bend, .055, this.ph);
     // стовбур позаду гілки
     const tr = R.range(1.0, 1.35), tz = this.z(this.xt) - tr - .22, tp = [];
     for (let y = -20; y <= 20; y += .5) tp.push({ c: V(this.xt + Math.sin(y * .16 + this.ph) * .7 - Math.sin(this.y0 * .16 + this.ph) * .7, y, tz - Math.abs(y - this.y0) * .025), r: tr * (1 - y * .012) });
-    bark.tube(tp, 36, () => [0, 0], .07, this.ph + 2);
+    bark.tube(tp, 48, () => [0, 0], .07, this.ph + 2);
     const clear = x => this.loops.every(l => Math.abs(x - l.x) > LOOP - .2);
     const leafAt = (p, dir, size, bn) => leaves.push({ p: p.clone(), dir: dir.clone(), size, bn });
     // бічні гілочки з листям: здебільшого позаду й знизу, щоб не затуляти білку
     const twig = (x, phi, L, lean, dense = 1) => {
       const r0 = this.r(x), c = cen(x), rad = V(0, Math.cos(phi), Math.sin(phi)), out = Math.sign(x - this.xt) || 1, tp = [], n = 9, bn = this.bendPair(x);
       const dir = rad.clone().add(V(out * lean, 0, 0)).normalize(), p = c.clone().addScaledVector(rad, r0 * .6);
-      for (let i = 0; i <= n; i++) { tp.push({ c: p.clone(), r: lerp(.065, .01, i / n) });
+      for (let i = 0; i <= n; i++) { tp.push({ c: p.clone(), r: lerp(.075, .009, Math.pow(i / n, .7)) * (i ? 1 : 1.5) });
         dir.add(V(out * .05, .07 - i * .012, (R() - .5) * .22)).normalize(); p.addScaledVector(dir, L / n);
         if (i > 1) for (let k = 0; k < (i > 6 ? 6 : 4) * dense; k++) { const d = V(R() - .5, R() - .35, R() - .5).normalize().multiplyScalar(1.1).add(dir).normalize(); leafAt(p.clone().addScaledVector(d, .03), d, R.range(.24, .42), bn); } }
       bark.tube(tp, 7, () => bn, .02, x);
@@ -210,6 +208,13 @@ class Branch {
       if (t === 3) twig(x, R.range(2.1, 2.9), R.range(.6, 1.1), .9); else twig(x, -R.range(.95, 2.3), R.range(1.1, 2.5), R.range(.3, 1));
     }
     for (const e of [this.a - .9, this.b + .9]) for (let k = 0; k < 6; k++) twig(e + (R() - .5) * 1.2, k * 1.05 + R() * .5, R.range(.5, 1.1), 1.3);
+    // великі гілки з листям вище на стовбурі: дерево має крону, а не просто стовп
+    for (let k = 0; k < 7; k++) {
+      const y = this.y0 + 3.3 + k * .85 + R() * .5, sd = k % 2 ? 1 : -1, p = V(this.xt + Math.sin(y * .16 + this.ph) * .7 - Math.sin(this.y0 * .16 + this.ph) * .7 + sd * tr * .5, y, tz - .2), d = V(sd, .28 + R() * .4, R.range(-.55, .12)).normalize(), L = R.range(3.4, 5.4), bp = [], m = 14;
+      for (let i = 0; i <= m; i++) { bp.push({ c: p.clone(), r: lerp(.27, .02, Math.pow(i / m, .75)) * (i ? 1 : 1.3) }); d.add(V(0, R.range(-.09, .06), R.range(-.08, .08))).normalize(); p.addScaledVector(d, L / m);
+        if (i > 3) { const q = p.clone(), e = V(d.x * .5 + R.range(-.7, .7), R.range(-.7, .8), R.range(-.6, .8)).normalize(), tw = []; for (let j = 0; j <= 5; j++) { tw.push({ c: q.clone(), r: lerp(.035, .007, j / 5) }); e.y += .03; e.normalize(); q.addScaledVector(e, .19); if (j > 0) for (let c = 0; c < 3; c++) { const o = V(R() - .5, R() - .4, R() - .5).normalize().add(e).normalize(); leafAt(q.clone().addScaledVector(o, .03), o, R.range(.26, .44), [0, 0]); } } bark.tube(tw, 6, () => [0, 0], .02, i); } }
+      bark.tube(bp, 14, () => [0, 0], .05, k * 1.7);
+    }
     // перешкоди
     this.props = [];
     for (const l of this.loops) {

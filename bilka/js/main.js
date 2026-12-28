@@ -20,7 +20,7 @@ const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2('#cde0c0', .02);
 const cam = new THREE.PerspectiveCamera(38, 1, .1, 900);
 scene.add(new THREE.HemisphereLight('#e4ebe2', '#77703f', 1.6));
 const key = new THREE.DirectionalLight('#ffe2b0', 3.1), KEY = V(-4.5, 9, 6.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0006; key.shadow.normalBias = .022;
-Object.assign(key.shadow.camera, { left: -9, right: 9, top: 8, bottom: -8, near: 1, far: 30 }); scene.add(key, key.target);
+Object.assign(key.shadow.camera, { left: -12, right: 12, top: 10, bottom: -9, near: 1, far: 30 }); scene.add(key, key.target);
 const rim = new THREE.DirectionalLight('#ffb765', 2.6); scene.add(rim, rim.target);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .32, .75, .92); composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); composer.addPass(new OutputPass());
@@ -121,16 +121,17 @@ function camera(dt) {
   const portrait = clamp(1.25 / cam.aspect, 1, 2.1), sp = clamp(st.v / 13), idle = camS.sit = damp(camS.sit, st.rest > 1.2 && st.v < .5 ? 1 : 0, st.rest > 1.2 ? 1.1 : 3.2, dt), e = idle * idle * (3 - 2 * idle), t = uTime.value;
   const wide = cam.aspect > 1.05, cd = camS.card = damp(camS.card || 0, st.card ? 1 : 0, 3.5, dt);
   const br = st.br, th = st.mode === 'run' ? br.theta(Math.min(st.s + .9, br.b)) : 0, under = (1 - Math.cos(th)) / 2, cy = st.mode === 'run' ? br.y(st.s) + .42 : st.pos.y;
-  const offx = lerp(-1.9 - sp * .5, 2.0 + Math.sin(t * .23) * .5, e), offy = lerp(1.15 - under * .95, .55, e), offz = lerp(6.6 + sp * 1.7 + under * .4, 5.3, e);
-  const look = V(st.pos.x + lerp(1.0 + sp * .7, .08, e) / portrait ** 2, lerp(cy, st.pos.y, .45) + lerp(.78, .86, e) - under * 1.15, lerp(st.pos.z * .4, st.pos.z, e)), pos = V(st.pos.x + offx * lerp(1, .8, portrait - 1), cy + offy, offz * portrait);
+  const offx = lerp(-1.9 - sp * .5, 2.0 + Math.sin(t * .23) * .5, e), offy = lerp(1.15 - under * .95, .55, e), offz = lerp(10.6 + sp * 1.9 + under * .4, 8.6, e);
+  const look = V(st.pos.x + lerp(1.0 + sp * .7, .08, e) / portrait ** 2, lerp(cy, st.pos.y, .45) + lerp(.78, .86, e) - under * 1.15, lerp(st.pos.z * .4, st.pos.z, e)), pos = V(st.pos.x + offx * lerp(1, .8, portrait - 1), cy + offy, offz * lerp(1, portrait, .55));
   if (wide) { look.x += cd * 1.05; pos.x += cd * .5; } else look.y -= cd * 1.5 * portrait / 1.5; look.y += (1 - cd) * .25;
   if (!camS.init) { camS.init = true; camS.pos.copy(pos); camS.look.copy(look); }
   // по X тримаємось щільно, по висоті — м'яко, щоб стрибки читались
   const base = V(st.mode === 'air' ? (st.air.x1 - st.air.x0) / st.air.T : st.v, 0, 0).multiplyScalar(dt * .82); camS.pos.add(base); camS.look.add(base);
   camS.pos.set(damp(camS.pos.x, pos.x, 4.2, dt), damp(camS.pos.y, pos.y, 3, dt), damp(camS.pos.z, pos.z, 3, dt)); camS.look.set(damp(camS.look.x, look.x, 6, dt), damp(camS.look.y, look.y, 4.2, dt), damp(camS.look.z, look.z, 4, dt));
   camS.kick = damp(camS.kick, 0, 7, dt); cam.position.copy(camS.pos); cam.position.y += Math.sin(t * 38) * .035 * camS.kick - camS.kick * .06 + Math.sin(t * .8) * .03; cam.lookAt(camS.look);
-  const f = 38 + (calm ? 0 : sp * 7) - e * 3; if (Math.abs(f - cam.fov) > .01) { cam.fov = f; cam.updateProjectionMatrix(); }
-  forest.fgU.uY.value = damp(forest.fgU.uY.value, cam.position.y, 6, dt); forest.fgU.uA.value = clamp(1 - e * .7);
+  const f = 38 + (calm ? 0 : sp * 7) - e * 3; cam.fov = f;
+  // коли видно клавіатуру, піднімаємо сцену, щоб білка була між літерами й клавішами
+  camS.up = damp(camS.up || 0, st.card ? 0 : 1, 3.5, dt); const w = innerWidth, h = innerHeight, kb = clamp(typing.kb.canvas.clientHeight / Math.max(h, 1), 0, .5); if (kb) camS.kb = kb; cam.setViewOffset(w, h, 0, camS.up * (camS.kb || 0) * .40 * h, w, h);
 }
 function update(dt) {
   uTime.value += dt; st.rest += st.v < .4 ? dt : 0; typing.tick(dt);
@@ -139,7 +140,7 @@ function update(dt) {
   camera(dt); forest.update(dt, cam.position, st.v);
   key.position.copy(st.pos).add(KEY); key.position.x += 1.5; key.target.position.copy(st.pos); key.target.position.x += 1.5; rim.position.copy(st.pos).addScaledVector(SUN, 10); rim.target.position.copy(st.pos);
 }
-const draw = () => composer.render();
+const draw = () => { composer.render(); typing.kb.draw(); };
 
 /* ---------- керування ---------- */
 $('snd').addEventListener('click', e => { sound.on = !sound.on; sound.wake(); store.set('snd', +sound.on); e.currentTarget.setAttribute('aria-pressed', sound.on); e.currentTarget.blur(); });
@@ -150,7 +151,7 @@ resize(); update(1 / 60); draw(); document.body.classList.add('ready');
 let last = 0, acc = 0, cnt = 0, manual = false;
 function loop(t) {
   if (manual) return; requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; update(clamp(raw, .001, .05)); draw();
-  if (raw < .25) { acc += raw; if (++cnt === 50) { const ms = acc / cnt * 1000; acc = cnt = 0; if (ms > 23 && (pr > .8 || shells > 12)) { pr = Math.max(.75, pr * .84); shells = Math.max(11, shells - 3); sq.setShells(shells); resize(); } } }
+  if (raw < .25) { acc += raw; if (++cnt === 50) { const ms = acc / cnt * 1000; acc = cnt = 0; if (ms > 23 && (pr > .8 || shells > 12)) { pr = Math.max(.75, pr * .84); shells = Math.max(11, shells - 3); sq.setShells(shells); resize(); typing.kb.fit(Math.max(1, Math.min(typing.kb.pr, pr))); } } }
 }
 requestAnimationFrame(t => { last = t; loop(t); });
 self.bilka = { st, typing, game, route, cam, camS, sq, sound, update, draw, stop() { manual = true; } }; // для налагодження

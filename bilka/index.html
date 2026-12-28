@@ -14,7 +14,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:#33564a;color:var(--ink);font:400 17px/1.4 Andika,"Trebuchet MS",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
-canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 body::after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 55%,rgba(10,26,20,.42))}
 header{position:fixed;z-index:3;inset:14px 16px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
 header>*{pointer-events:auto}
@@ -29,22 +29,19 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #snd{width:52px;padding:0}
 #snd[aria-pressed=false] .w{display:none}#snd[aria-pressed=true] .x{display:none}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-main{position:fixed;z-index:2;inset:clamp(84px,12vh,118px) 0 auto;overflow:hidden;padding:12px 0 30px;pointer-events:none;-webkit-mask:linear-gradient(90deg,#000 82%,transparent);mask:linear-gradient(90deg,#000 82%,transparent)}
+main{position:fixed;z-index:2;inset:clamp(72px,10.5vh,104px) 0 auto;height:calc(var(--s) + 34px);overflow:hidden;pointer-events:none;--s:clamp(64px,13vh,116px);-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 86%,transparent)}
 .carded main,.carded #kb{display:none}
-#row{display:flex;align-items:center;gap:clamp(22px,3.4vw,44px);padding-left:max(18px,calc(50vw - 300px));width:max-content}
-#row.slide{animation:slide .24s cubic-bezier(.2,.8,.3,1)}
-.word{display:flex;gap:clamp(4px,.9vw,10px)}
-.word span{--s:min(clamp(76px,14.5vh,118px),calc((100vw - 60px)/var(--n) - 5px));flex:none;width:var(--s);height:var(--s);display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:calc(var(--s)*.62);line-height:1;padding-bottom:.06em;
- background:radial-gradient(circle,transparent 0 30%,#e3bb84 31% 32.5%,transparent 34% 44%,#e3bb84 45% 46.5%,transparent 48% 57%,#dcb077 58% 60%,transparent 61%),#f8dfb4;border:calc(var(--s)*.055) solid var(--bark);box-shadow:0 6px 0 #2c170a}
-.next span{--s:clamp(48px,8.6vh,70px)}
-.word .now{outline:5px solid #fff;outline-offset:1px}
-.word .ok{background:var(--fox);color:#fff;transform:translateY(6px);box-shadow:0 1px 0 #2c170a;transition:transform .12s}
-.word .no{animation:no .34s}
-#kb{position:fixed;z-index:3;left:50%;bottom:12px;width:min(640px,calc(100% - 16px));transform:translate(-50%,130%);transition:transform .3s;display:grid;gap:5px}
+#row{position:absolute;inset:12px 0 0}
+#row::before{content:"";position:absolute;left:40%;top:-7px;width:calc(var(--s) + 14px);height:calc(var(--s) + 14px);margin-left:calc(var(--s)/-2 - 7px);border-radius:50%;background:rgba(255,255,255,.95);opacity:0;transition:opacity .2s}
+#row.on::before{opacity:1}
+.tile{position:absolute;left:0;top:0;width:var(--s);height:var(--s);transition:transform .2s cubic-bezier(.2,.8,.3,1),opacity .2s;will-change:transform}
+.still .tile{transition:none}
+.tile span{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:calc(var(--s)*.62);line-height:1;padding-bottom:.06em;
+ background:radial-gradient(circle,transparent 0 30%,#e3bb84 31% 32.5%,transparent 34% 44%,#e3bb84 45% 46.5%,transparent 48% 57%,#dcb077 58% 60%,transparent 61%),#f8dfb4;border:calc(var(--s)*.055) solid var(--bark);transition:background-color .15s,color .15s}
+.past span{background:var(--fox);color:#fff}
+.tile .no{animation:no .34s}
+#kb{position:fixed;z-index:3;left:50%;bottom:0;width:min(1120px,100%);height:clamp(190px,38vh,400px);transform:translate(-50%,105%);transition:transform .35s;touch-action:manipulation;background:none}
 #kb.on{transform:translate(-50%,0)}
-#kb div{display:flex;gap:4px;justify-content:center}
-#kb button{flex:0 1 48px;height:44px;padding:0;border-radius:10px;background:rgba(255,243,220,.9);font-weight:700;font-size:19px;box-shadow:0 2px 0 #8d6538}
-#kb .hit{background:var(--fox);color:#fff;transform:translateY(-3px);box-shadow:0 5px 0 #8a3208}
 .card{position:fixed;z-index:4;right:max(16px,6vw);top:50%;transform:translateY(-46%);width:min(460px,calc(100% - 32px));max-height:calc(100% - 110px);overflow:auto;padding:28px 30px 30px;border-radius:34px;background:var(--cream);border:7px solid var(--bark);box-shadow:0 9px 0 #2c170a}
 .card[hidden],[hidden]{display:none!important}
 .card h2{margin:0 0 16px;font-size:36px;line-height:1.08;text-wrap:balance}.card p{margin:0 0 18px}.card .kind{margin:0 0 4px;font-weight:700;color:#a13f0a}
@@ -67,12 +64,13 @@ input{display:block;width:100%;height:54px;margin-top:4px;padding:0 18px;border:
 #levels button{flex:1 1 84px;min-height:50px;padding:4px 8px;border-radius:14px;background:#f0d9ae;font-weight:700;line-height:1.15}#levels i{display:block;font:400 14px/1.2 inherit;font-style:normal}#levels .cur{background:var(--fox);color:#fff}
 #load{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#33564a;color:var(--cream);font-weight:700;font-size:26px;text-align:center;padding:24px;transition:opacity .7s}
 .ready #load{opacity:0;pointer-events:none}
-@keyframes slide{from{transform:translateX(90px)}}
 @keyframes pop{40%{transform:scale(1.18)}}
 @keyframes no{25%{translate:-9px}50%{translate:8px}75%{translate:-5px}}
 @media(max-width:760px){.card{right:16px;left:16px;width:auto!important;top:auto;bottom:20px;transform:none;padding:20px 20px 24px;border-width:6px;max-height:calc(100% - 100px)}.card h2{font-size:32px}}
-@media(max-width:560px){main{-webkit-mask:linear-gradient(90deg,#000 93%,transparent);mask:linear-gradient(90deg,#000 93%,transparent)}.word span{--s:min(84px,calc((100vw - 40px)/(var(--n) + .9) - 5px))}.next span{--s:min(50px,calc((100vw - 40px)/(var(--n) + .9)))}#row{gap:16px}header{inset:18px 10px auto;gap:6px}#lvl,#who,#score,#snd{height:46px;min-height:46px}#lvl{padding:0 14px}#who{padding:0 12px;max-width:92px;font-size:15px}#score{padding:0 12px 0 8px;font-size:19px}#snd{width:46px}.r{gap:6px}#kb button{font-size:17px;border-radius:8px}}
-@media(max-height:520px){main{inset-block-start:58px}.word span{--s:64px}.next span{--s:42px}#kb button{height:34px}.card{top:8px;bottom:8px;transform:none;max-height:none}}
+@media(max-width:560px){header{inset:18px 10px auto;gap:6px}#lvl,#who,#score,#snd{height:46px;min-height:46px}#lvl{padding:0 14px}#who{padding:0 12px;max-width:92px;font-size:15px}#score{padding:0 12px 0 8px;font-size:19px}#snd{width:46px}.r{gap:6px}}
+@media(max-width:699px){#row::before{left:30%}main{--s:min(76px,13vh)}}
+@media(pointer:coarse) and (max-width:900px){#kb{height:clamp(150px,42vw,300px);bottom:10px}}
+@media(max-height:520px){main{inset-block-start:62px;--s:54px}.card{top:8px;bottom:8px;transform:none;max-height:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.js","three/addons/":"./lib/addons/"}}</script>
@@ -88,7 +86,7 @@ input{display:block;width:100%;height:54px;margin-top:4px;padding:0 18px;border:
   <button id="snd" type="button" aria-label="Звук" aria-pressed="true"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10v6h4l6 5V5L7 10z" fill="currentColor" stroke-linejoin="round"/><path class="w" d="M17 9.5c2 2 2 5 0 7M20 6.500c4 4 4 9 0 13"/><path class="x" d="M17.500 10l6 6m0-6l-6 6"/></svg></button>
  </div>
 </header>
-<main><div id="row" aria-live="polite"></div></main>
+<main><div id="row" role="status"></div></main>
 <section class="card" id="login" hidden>
  <h2 id="hi">Хто грає?</h2>
  <form id="auth">
@@ -114,7 +112,7 @@ input{display:block;width:100%;height:54px;margin-top:4px;padding:0 18px;border:
  <header><h2>Уся програма</h2><button class="alt" id="mapClose" type="button">Закрити</button></header>
  <p>Зелені літери вже знайомі, жовті ще тренуємо.</p><div id="abc"></div><ol id="levels"></ol>
 </section>
-<div id="kb"></div>
+<canvas id="kb" aria-label="Клавіатура з підказкою, яким пальцем натискати"></canvas>
 <div id="load"><span id="msg">Білочка прокидається…</span></div>
 <script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('msg').textContent='Не вдалося запустити 3D. Онови сторінку або відкрий її в іншому браузері.'},true)</script>
 <script type="module" src="js/main.js"></script>
