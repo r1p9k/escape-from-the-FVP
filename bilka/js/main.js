@@ -10,6 +10,11 @@ import { Squirrel } from './squirrel.js';
 import { Game } from './game.js';
 import { Sound } from './sound.js';
 import { Voice } from './voice.js';
+import { LIGHT, uTheme, uDim } from './themes.js';
+import { uOff } from './trees.js';
+import { Scenery } from './scenery.js';
+import { Friends } from './friends.js';
+import { Mini } from './mini.js';
 
 const $ = id => document.getElementById(id), V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, store = { get(k) { try { return localStorage.getItem('bilka.' + k); } catch { return null; } }, set(k, v) { try { localStorage.setItem('bilka.' + k, v); } catch { /* приватний режим */ } } };
@@ -17,16 +22,16 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, store = { g
 /* ---------- сцена ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.02; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2('#cde0c0', .02);
+const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2('#cde0c0', 0); // density тут — номер місцевості, туман рахує common.js
 const cam = new THREE.PerspectiveCamera(38, 1, .1, 900);
-scene.add(new THREE.HemisphereLight('#e4ebe2', '#77703f', 1.6));
+const hemi = new THREE.HemisphereLight('#e4ebe2', '#77703f', 1.6); scene.add(hemi); uDim.value = new THREE.Vector3(...LIGHT[0].dim);
 const key = new THREE.DirectionalLight('#ffe2b0', 3.1), KEY = V(-4.5, 9, 6.5); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.bias = -.0006; key.shadow.normalBias = .022;
 Object.assign(key.shadow.camera, { left: -12, right: 12, top: 10, bottom: -9, near: 1, far: 30 }); scene.add(key, key.target);
 const rim = new THREE.DirectionalLight('#ffb765', 2.6); scene.add(rim, rim.target);
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }));
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), .32, .75, .92); composer.addPass(new RenderPass(scene, cam)); composer.addPass(bloom); composer.addPass(new OutputPass());
 
-const route = new Route(scene), forest = new Forest(scene), sq = new Squirrel(scene, 24), sound = new Sound(), voice = new Voice(sound);
+const route = new Route(scene), forest = new Forest(scene), scenery = new Scenery(scene), friends = new Friends(scene), sq = new Squirrel(scene, 24), sound = new Sound(), voice = new Voice(sound);
 
 let band = { mid: 0, size: 1 }, pr = Math.min(devicePixelRatio || 1, 1.75), shells = 24;
 function resize() { const w = innerWidth, h = innerHeight; if (!w || !h) return; renderer.setPixelRatio(pr); renderer.setSize(w, h, false); composer.setPixelRatio(pr); composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); forest.moteU.uH.value = h * pr * 1.45;
@@ -38,6 +43,20 @@ const G = 17, first = route.list[0];
 const st = { s: first.xt + 1.6, v: 0, goal: first.xt + 1.6, br: first, mode: 'run', h: 0, hv: 0, hop: 0, jumps: 0, rest: 9, air: null, pos: V(), vel: V(), wantHop: 0, card: false };
 const acorn = makeAcorn(); acorn.visible = false; scene.add(acorn); let acornState = null;
 const nut = makeAcorn(false); scene.add(nut);
+/* ---------- місцевість ---------- */
+const OFF = [[0, 0, 0], [0, 0, -13], [0, 0, -27], [0, -21, -4], [0, 0, 0], [0, 0, -7], [0, 0, 0]]; // куди відсунуто ліс
+function look(t, off = OFF[t]) {
+  const L = LIGHT[t]; uTheme.value = scene.fog.density = t; uDim.value.set(...L.dim); uOff.value.set(...off); hemi.color.set(L.h[0]); hemi.groundColor.set(L.h[1]); hemi.intensity = L.h[2]; key.color.set(L.k[0]); key.intensity = L.k[1]; rim.color.set(L.r[0]); rim.intensity = L.r[1]; renderer.toneMappingExposure = L.exp;
+  forest.trees.forEach(m => { m.visible = t !== 4; }); forest.beams.visible = t < 2 || t === 6; forest.snow.visible = t === 6; forest.fall = t < 3; scenery.show(t);
+}
+const world = { theme: 0, friends: [] };
+function veil() { const f = $('fade'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); } // перехід між картинами крізь темряву
+function enter(theme, pals) {
+  friends.hideGoal(); if (theme !== world.theme) { veil(); world.theme = theme; route.reset(theme); const b = route.list[0]; Object.assign(st, { s: b.xt + 1.6, goal: b.xt + 1.6, v: 0, br: b, mode: 'run', h: 0, hv: 0, hop: 0, prep: 0, wantHop: 0, air: null }); st.footBr = null; acornState = null; camS.init = false; sq.S.started = false; }
+  world.friends = pals; look(theme); friends.set(pals, theme === 3);
+}
+function goalAt(kind) { const b = st.br, x = clamp(st.s + (kind === 'cloud' ? -3.2 : kind === 'hedgehog' ? -2.5 : -3.1), b.a + 1, b.b - 1.3), p = b.surface(x, 0, V()); if (kind === 'cloud') p.y -= .3; else if (b.flat) p.z -= world.theme === 4 ? .15 : 1.1; return p; }
+const mini = new Mini({ scene, sq, cam, forest, sound, hud: (n, k) => { $('mN').textContent = n; $('bar').style.width = k * 100 + '%'; }, over: n => game.miniDone(n) });
 const camS = { pos: V(), look: V(), v: V(), side: 0, kick: 0, sit: 1, init: false };
 
 const game = new Game({
@@ -48,6 +67,10 @@ const game = new Game({
     st.goal = route.safeGoal(Math.min(Math.max(st.goal, st.s) + (n === 1 ? 4 : 3.1), st.s + 15)); route.ensure(st.goal); if (full) st.wantHop = Math.min(st.wantHop + 1, 3);
   },
   miss() { sound.bad(); sq.oops(); },
+  enter, voice,
+goal(kind) { st.wantHop = 0; friends.showGoal(kind, goalAt(kind)); friends.goal.userData.kind = kind; },
+  mini(id) { world.mini = true; veil(); friends.hideGoal(); friends.set([], false); look(1, [0, 0, 400 - 9]); scenery.show(0); sq.S.started = false; sq.feet.forEach(f => { f.px = null; }); mini.start(id); },
+  miniStop() { if (!world.mini) return; world.mini = false; mini.stop(); veil(); look(world.theme); friends.set(world.friends, world.theme === 3); sq.S.started = false; sq.feet.forEach(f => { f.px = null; }); camS.init = false; },
   celebrate() { sound.acorn(); sq.perk(); sq.act.k = 'look'; sq.act.t = 9; for (let i = 0; i < 3; i++) forest.burst(st.pos.clone().add(V(i - 1, 1.6, -.4)), 12, 1.6); forest.spark(st.pos.clone().add(V(0, .9, 0)), 60, { power: 4.5, size: .1, glow: 2.4, life: 1.3 }); },
 }), typing = game.typing;
 
@@ -88,6 +111,10 @@ function advance(dt) {
 /* ---------- кадр ---------- */
 const fwd = V(1, 0, 0), up = V(0, 1, 0), tmp = V();
 function pose(dt) {
+  if (world.theme === 3) { // у літачку: білка сидить за кермом, летить увесь літачок
+    const prev = st.pos.clone(); surf(st.br, st.s, 0, st.pos); st.pos.y += st.h; st.vel.subVectors(st.pos, prev).divideScalar(Math.max(dt, 1e-3)); if (st.vel.length() > 60) st.vel.set(0, 0, 0); fwd.set(1, clamp(st.vel.y * .04, -.25, .25), Math.sin(uTime.value * .8) * .06).normalize(); up.set(0, 1, Math.sin(uTime.value * 1.3) * .08).normalize();
+    sq.update(dt, { v: 0, air: 0, airT: 0, vel: st.vel, flip: 0, crouch: 0, s: 0, pos: st.pos, fwd, up, sitOK: true, camYaw: -Math.PI / 2, ground: (x, lat, out, n) => { n?.copy(up); return out.copy(st.pos).add(V(x, 0, lat)); } }); sq.holdNut(nut); return;
+  }
   const c = { v: st.v, air: 0, airT: 0, vel: st.vel, flip: 0, crouch: 0 }, prev = st.pos.clone();
   if (st.mode === 'air') {
     const a = st.air, u = a.t / a.T; c.air = 1; c.airT = u; c.big = true; surf(a.nx, a.x1, 0, pB);
@@ -109,7 +136,7 @@ function pose(dt) {
   st.vel.subVectors(st.pos, prev).divideScalar(Math.max(dt, 1e-3)); if (st.vel.length() > 60) st.vel.set(0, 0, 0);
   c.pos = st.pos; c.fwd = fwd; c.up = up; c.sitOK = st.mode === 'run' && st.v < .4 && st.rest > .45 && st.h === 0;
   tmp.crossVectors(fwd, up); const dx = cam.position.x - st.pos.x, dz = cam.position.z - st.pos.z; c.camYaw = -Math.atan2(dx * tmp.x + dz * tmp.z, dx * fwd.x + dz * fwd.z);
-  const near = st.br; c.collide = (p, r) => { if (p.x < near.a - .5 || p.x > near.b + .5) return; const cy = near.y(p.x), cz = near.z(p.x), y = p.y - cy, z = p.z - cz, R = near.r(p.x) + r, l = Math.hypot(y, z); if (l < R && l > 1e-4) { p.y = cy + y / l * R; p.z = cz + z / l * R; } };
+  const near = st.br; c.collide = near.flat ? (p, r) => { p.y = Math.max(p.y, near.y(p.x) - Math.abs(p.z) * (world.theme === 4 ? .7 : 0) + r); } : (p, r) => { if (p.x < near.a - .5 || p.x > near.b + .5) return; const cy = near.y(p.x), cz = near.z(p.x), y = p.y - cy, z = p.z - cz, R = near.r(p.x) + r, l = Math.hypot(y, z); if (l < R && l > 1e-4) { p.y = cy + y / l * R; p.z = cz + z / l * R; } };
   const steps = sq.update(dt, c); sq.holdNut(nut);
   for (const p of steps) { if (steps.indexOf(p) === 0) sound.step(); st.br.hit(st.s, .09); if (st.v > 5) forest.spark(p, 1, { color: '#b9946a', power: .8, size: .07, glow: .7, grav: 2.5, life: .4 }); }
 }
@@ -137,11 +164,13 @@ function camera(dt) {
   camS.up = damp(camS.up || 0, st.card ? 0 : 1, 3.5, dt); const w = innerWidth, h = innerHeight; cam.setViewOffset(w, h, 0, camS.up * (h / 2 - band.mid + h * .022), w, h);
 }
 function update(dt) {
-  uTime.value += dt; st.rest += st.v < .4 ? dt : 0; typing.tick(dt);
+  uTime.value += dt; if (mini.on) { mini.update(dt); typing.tick(dt); forest.update(dt, cam.position, 0); lights(mini.pos); return; } st.rest += st.v < .4 ? dt : 0; typing.tick(dt);
   const n = Math.max(1, Math.ceil(dt / .009)), h = dt / n; for (let i = 0; i < n; i++) { advance(h); for (const b of route.list) b.step(h, st.mode === 'run' && b === st.br && st.h === 0 ? st.s : null); }
   route.ensure(st.s); pose(dt); acornTick(dt); for (const b of route.list) if (Math.abs(b.xt - st.s) < 40) b.animate(dt, st.s);
-  camera(dt); forest.update(dt, cam.position, st.v);
-  key.position.copy(st.pos).add(KEY); key.position.x += 1.5; key.target.position.copy(st.pos); key.target.position.x += 1.5; rim.position.copy(st.pos).addScaledVector(SUN, 10); rim.target.position.copy(st.pos);
+  if (friends.goal && st.v > .05 && st.mode === 'run') friends.goal.position.copy(goalAt(friends.goal.userData.kind)); camera(dt); friends.update(dt, st, route, surf, mini.on); forest.update(dt, cam.position, st.v); lights(st.pos);
+}
+function lights(p) {
+  key.position.copy(p).add(KEY); key.position.x += 1.5; key.target.position.copy(p); key.target.position.x += 1.5; rim.position.copy(p).addScaledVector(SUN, 10); rim.target.position.copy(p);
 }
 const draw = () => { composer.render(); typing.kb.draw(); };
 
@@ -157,4 +186,4 @@ function loop(t) {
   if (raw < .25) { acc += raw; if (++cnt === 50) { const ms = acc / cnt * 1000; acc = cnt = 0; if (ms > 23 && (pr > .8 || shells > 12)) { pr = Math.max(.75, pr * .84); shells = Math.max(11, shells - 3); sq.setShells(shells); resize(); typing.kb.fit(Math.max(1, Math.min(typing.kb.pr, pr))); } } }
 }
 requestAnimationFrame(t => { last = t; loop(t); });
-self.bilka = { st, typing, game, route, cam, camS, sq, sound, voice, update, draw, stop() { manual = true; } }; // для налагодження
+self.bilka = { mini, friends, world, enter, look, st, typing, game, route, cam, camS, sq, sound, voice, update, draw, stop() { manual = true; } }; // для налагодження

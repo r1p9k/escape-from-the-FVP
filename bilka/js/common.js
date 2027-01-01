@@ -1,6 +1,7 @@
 // Спільне: випадковість, шум, небо й туман (єдина функція неба для купола і для туману,
 // тому далекі дерева розчиняються в ньому без шва).
 import * as THREE from 'three';
+import { PALETTE } from './themes.js';
 
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -34,13 +35,16 @@ float vs(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);
 
 export const SKY = /* glsl */`
 const vec3 SUN=${v3(SUN)};
+${PALETTE}
+uniform float fogDensity; // номер місцевості: цю змінну three.js сам роздає всім матеріалам із туманом
+int thm(){ return int(fogDensity+.5)*7; }
 vec3 skyCol(vec3 d){
-  float s=max(dot(d,SUN),0.);
-  vec3 c=mix(vec3(.86,.60,.29),vec3(.26,.62,.68),smoothstep(-.02,.30,d.y));
-  c=mix(c,vec3(.05,.27,.47),smoothstep(.22,.95,d.y));
-  c=mix(c,vec3(.07,.24,.17),smoothstep(.04,-.42,d.y));
-  c=mix(c*vec3(.045,.105,.13),c*vec3(.20,.30,.30),pow(s,3.)); // казкові сутінки: світло лишається тільки з боку сонця
-  return c+vec3(1.,.60,.26)*(pow(s,9.)*.13+pow(s,40.)*.42);
+  int k=thm(); float s=max(dot(d,SUN),0.);
+  vec3 c=mix(PL[k],PL[k+1],smoothstep(-.02,.30,d.y));
+  c=mix(c,PL[k+2],smoothstep(.22,.95,d.y));
+  c=mix(c,PL[k+3],smoothstep(.04,-.42,d.y));
+  c*=mix(PL[k+4],PL[k+5],pow(s,3.)); // світло лишається тільки з боку сонця: глибина темніша
+  return c+PL[k+6]*(pow(s,9.)*.31+pow(s,40.));
 }
 vec3 applyFog(vec3 c,vec3 rel){
   float D=length(rel);

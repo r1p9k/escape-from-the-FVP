@@ -2,6 +2,7 @@
 // Дерева тла мають справжні розгалуження; листя росте гілочками вздовж них, а світло рахується
 // для всієї крони разом, тому вона не розпадається на окремі кулі.
 import * as THREE from 'three';
+import { uTheme, uDim } from './themes.js';
 import { rng, uTime, NOISE, SKY, clamp, lerp, smooth } from './common.js';
 
 const TAU = Math.PI * 2;
@@ -46,6 +47,7 @@ function sprigTexture() { // R — світлість листка, G — від
 }
 
 /* ---------- ліс тла ---------- */
+export const uOff = { value: new THREE.Vector3() }; // зсув лісу: далі за галявину або вниз, під літачок
 export function buildTrees(scene, W, WRAP, inst) {
   const R = rng(42), P = [], N = [], U = [], X = [], I = [], cp = [], cn = [], ca = [];
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), T = V(), A = V(), B = V(), K = V();
@@ -78,37 +80,38 @@ export function buildTrees(scene, W, WRAP, inst) {
   for (let i = 0; i < 46; i++) { const u = (i + R()) / 46, z = -8 - u * 46, x = (i * .618034 % 1) * W, w = R.range(3.2, 5.2) * (1 + u * .5), C = V(x, R.range(-11.5, -9) - u * 2, z), E = V(w, 4.2, w * .8), hue = R() < .3 ? R.range(.5, .95) : R.range(0, .3), m = Math.round(lerp(190, 110, u)); for (let k = 0; k < m; k++) { const a = R() * TAU, h = Math.pow(R(), .7), q = Math.sqrt(1 - h * h * .92) * Math.pow(R(), .3); sprig(V(x + Math.cos(a) * q * w + gauss(.7), C.y + h * 4 + gauss(1.1), z + Math.sin(a) * q * w * .8), C, E, lerp(1.1, 1.8, u), hue, x); } }
 
   const g = new THREE.BufferGeometry(), at = (k, a, s) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, s)); at('position', P, 3); at('normal', N, 3); at('uv', U, 2); at('aX', X, 2); g.setIndex(I);
-  const tm = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uTime, uBark },
-    vertexShader: `attribute vec2 aX; varying vec3 vRel,vN; varying vec2 vU; varying float vB,vY; ${WRAP} void main(){ vec3 w=position; w.x+=wrapX(aX.x)-aX.x; vN=normal; vB=aX.y; vU=uv; vY=w.y; vRel=w-cameraPosition; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-    fragmentShader: `uniform sampler2D uBark; varying vec3 vRel,vN; varying vec2 vU; varying float vB,vY; ${NOISE}${SKY}
+  const tm = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uTime, uBark, fogDensity: uTheme, uDim, uOff },
+    vertexShader: `uniform vec3 uOff; attribute vec2 aX; varying vec3 vRel,vN; varying vec2 vU; varying float vB,vY; ${WRAP} void main(){ vec3 w=position+uOff; w.x+=wrapX(aX.x)-aX.x; vN=normal; vB=aX.y; vU=uv; vY=w.y; vRel=w-cameraPosition; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
+    fragmentShader: `uniform vec3 uDim; uniform sampler2D uBark; varying vec3 vRel,vN; varying vec2 vU; varying float vB,vY; ${NOISE}${SKY}
       void main(){ vec4 t=texture2D(uBark,vU); vec3 n=normalize(vN); vec3 s=normalize(vec3(n.z,0.,-n.x)+1e-4); n=normalize(n-s*(t.a-.5)*1.5*(1.-vB*.7)-vec3(0.,1.,0.)*(t.b-.5)*.7);
         vec3 c=mix(vec3(.040,.027,.020),vec3(.27,.175,.115),t.r)*(.75+.5*t.g);
         vec2 bp=vec2(vU.x*9.,vU.y*1.7); float mk=smoothstep(.60,.70,vn(bp*vec2(1.6,.9)+vec2(0.,vn(bp*3.)*.4)))*.9; mk=max(mk,smoothstep(.70,.78,vn(vU*vec2(46.,5.)+7.))*.7);
         c=mix(c,mix(vec3(.76,.69,.58)*(.82+.25*t.g),vec3(.06,.052,.047),mk),vB);
         float key=max(dot(n,normalize(vec3(-.45,.5,.7))),0.), rim=pow(1.-abs(dot(n,normalize(vRel))),2.5)*max(dot(n,SUN)+.35,0.);
         c=c*(vec3(.36,.46,.46)+key*vec3(1.15,.98,.72))*mix(1.,.55,smoothstep(2.5,6.,vY))+rim*vec3(1.,.66,.3)*.4;
-        gl_FragColor=vec4(applyFog(c*vec3(.42,.48,.52),vRel),1.); }` }));
+        gl_FragColor=vec4(applyFog(c*uDim*1.1,vRel),1.); }` }));
   tm.frustumCulled = false; scene.add(tm);
 
   const pg = new THREE.PlaneGeometry(2, 2), f = new THREE.InstancedBufferGeometry(); f.index = pg.index; f.attributes.position = pg.attributes.position; f.attributes.uv = pg.attributes.uv;
   const order = [...Array(cn.length / 4).keys()].sort((a, b) => cp[b * 4 + 2] - cp[a * 4 + 2]), re = a => { const o = new Float32Array(a.length); order.forEach((i, k) => { for (let c = 0; c < 4; c++) o[k * 4 + c] = a[i * 4 + c]; }); return o; }; // спершу ближчі: менше перемальовування
   inst(f, 'aP', re(cp), 4); inst(f, 'aN', re(cn), 4); inst(f, 'aS', re(ca), 4); f.instanceCount = order.length;
-  const fm = new THREE.Mesh(f, new THREE.ShaderMaterial({ uniforms: { uTime, map: { value: sprigTexture() } }, alphaToCoverage: true, side: THREE.DoubleSide,
-    vertexShader: `attribute vec4 aP,aN,aS; uniform float uTime; varying vec2 vU; varying vec3 vRel,vN; varying vec3 vK; ${NOISE}${WRAP}
-      void main(){ vec3 c=aP.xyz; c.x+=wrapX(aP.w)-aP.w; float sw=sin(uTime*.9+c.x*.22+c.z*.4); c.x+=sw*.09; c.y+=sin(uTime*1.3+aS.y*6.28)*.045;
+  const fm = new THREE.Mesh(f, new THREE.ShaderMaterial({ uniforms: { uTime, fogDensity: uTheme, uDim, uOff, map: { value: sprigTexture() } }, alphaToCoverage: true, side: THREE.DoubleSide,
+    vertexShader: `attribute vec4 aP,aN,aS; uniform vec3 uOff; uniform float uTime; varying vec2 vU; varying vec3 vRel,vN; varying vec3 vK; ${NOISE}${WRAP}
+      void main(){ vec3 c=aP.xyz+uOff; c.x+=wrapX(aP.w)-aP.w; float sw=sin(uTime*.9+c.x*.22+c.z*.4); c.x+=sw*.09; c.y+=sin(uTime*1.3+aS.y*6.28)*.045;
         vec3 back=normalize(cameraPosition-c), n=aN.xyz, rnd=fract(aS.y*vec3(17.3,91.7,43.1))*2.-1.;
         // гілочка дивиться назовні крони й трохи звисає; площина лише частково повернута до камери
         vec3 up=normalize(n+rnd*.75+vec3(0.,-.18,0.)), f=normalize(back+rnd.zxy*.55); up=normalize(up-f*dot(up,f)+1e-4); vec3 r=cross(up,f); float a=sw*.05+(aS.y-.5)*.5; vec3 u2=up*cos(a)+r*sin(a); r=cross(u2,f);
         vec3 w=c+(r*position.x+u2*position.y)*aS.x; vU=(uv+vec2(mod(aS.w,2.),floor(aS.w*.5)))*.5;
         float big=vn(vec2(aP.x*.42+aP.z*.3,aP.y*.5))*.7+vn(vec2(aP.x*1.1,aP.y*1.2+aP.z))*.3; // світлі й тінисті місця без меж
         vN=normalize(n*.8+vec3(0.,.35,0.)+rnd*.32); vK=vec3(aN.w,aS.z,big); vRel=w-cameraPosition; gl_Position=projectionMatrix*viewMatrix*vec4(w,1.); }`,
-    fragmentShader: `uniform sampler2D map; varying vec2 vU; varying vec3 vRel,vN,vK; ${SKY}
+    fragmentShader: `uniform vec3 uDim; uniform sampler2D map; varying vec2 vU; varying vec3 vRel,vN,vK; ${SKY}
       void main(){ vec4 t=texture2D(map,vU); float a=clamp((t.a-.38)/max(fwidth(t.a),.0001)+.5,0.,1.); if(a<.05) discard; t.rgb/=max(t.a,.3);
         vec3 n=normalize(vN); float sky=dot(n,normalize(vec3(-.35,.8,.45)))*.5+.5; float h=clamp(vK.x+(t.g-.5)*.22+(vK.z-.5)*.5,0.,1.), ao=mix(.30,1.,smoothstep(.15,.95,vK.y))*(.62+.76*vK.z);
         float l=(sky*.75+.18)*ao*(.45+.65*t.r);
         vec3 lo=mix(vec3(.020,.065,.034),vec3(.17,.060,.014),h), hi=mix(vec3(.23,.42,.08),vec3(.90,.43,.07),h); hi=mix(hi,vec3(.52,.50,.09),(1.-abs(h*2.-1.))*.55);
+        if(thm()==42){ float sn=smoothstep(.25,.8,vN.y*.7+t.r*.5); lo=mix(lo*.6,vec3(.20,.27,.38),sn); hi=mix(hi*.5,vec3(.86,.92,1.),sn); } // сніг на гілках
         vec3 c=mix(lo,hi,l*1.15); float s=max(dot(normalize(vRel),SUN),0.);
         c+=hi*vec3(1.15,.95,.42)*(pow(s,3.)*.6*t.r*ao+max(dot(n,SUN),0.)*.22*ao);
-        gl_FragColor=vec4(applyFog(c*vec3(.36,.45,.50),vRel),a); }` }));
-  fm.frustumCulled = false; scene.add(fm);
+        gl_FragColor=vec4(applyFog(c*uDim,vRel),a); }` }));
+  fm.frustumCulled = false; scene.add(fm); return [tm, fm];
 }

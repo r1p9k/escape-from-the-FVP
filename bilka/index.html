@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="bilka-api" content="https://bilka.romaniv.workers.dev/api/">
 <title>Білка на гілці</title>
-<meta name="claude:search" content="Клавіатурний тренажер і навчальна програма з української абетки: 46 коротких рівнів від літер до складів і слів, озвучка та щоденне тренування з реченнями. Дитина друкує те, що бачить, а тривимірна руда білочка біжить гілками осіннього лісу, стрибає й ловить жолуді. Є вхід з іменем і паролем та збереження прогресу. Typing game, touch typing trainer, learn to read Ukrainian, 3D endless runner with a squirrel.">
+<meta name="claude:search" content="Клавіатурний тренажер і навчальна програма з української абетки: 46 коротких рівнів від літер до складів і слів, сюжет із сімома картинами, мініігри, озвучка та щоденне тренування з реченнями. Дитина друкує те, що бачить, а тривимірна руда білочка біжить гілками осіннього лісу, стрибає й ловить жолуді. Є вхід з іменем і паролем та збереження прогресу. Typing game, touch typing trainer, learn to read Ukrainian, 3D endless runner with a squirrel.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
 <style>
@@ -65,14 +65,17 @@ input{display:block;width:100%;height:54px;margin-top:4px;padding:0 18px;border:
 #dStars{display:block;width:190px;height:60px;margin-bottom:14px}#dStars path{fill:#e7cfa3}#dStars .on{fill:#f0a01c}
 #map{width:min(680px,calc(100% - 32px))}#map header{position:static;margin-bottom:12px;align-items:center}#map h2{margin:0}
 #abc{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}#abc span{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;font-weight:700;background:#f0dfbd;color:#8b7355}#abc .ok{background:#4c8a2b;color:#fff}#abc .weak{background:#f0a01c;color:var(--ink)}
-#levels{list-style:none;margin:0;padding:0}#levels li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-top:2px solid #ecd3a4}#levels b{font-size:22px}#levels div{display:flex;flex-wrap:wrap;gap:6px}
+#levels{list-style:none;margin:0;padding:0}#levels li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-top:2px solid #ecd3a4}#levels b{font-size:22px}#levels .chap{display:block;font-weight:700;font-size:20px;padding:18px 0 6px;color:#a13f0a}#levels div{display:flex;flex-wrap:wrap;gap:6px}
 #levels button{flex:1 1 84px;min-height:50px;padding:4px 8px;border-radius:14px;background:#f0d9ae;font-weight:700;line-height:1.15}#levels i{display:block;font:400 14px/1.2 inherit;font-style:normal}#levels .cur{background:var(--fox);color:#fff}
 #load{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#0f231f;color:var(--cream);font-weight:700;font-size:26px;text-align:center;padding:24px;transition:opacity .7s}
+.tale{font-size:20px;line-height:1.35}.tale:empty,#dNote:empty{display:none}
+#fade{position:fixed;inset:0;z-index:2;background:var(--night);pointer-events:none;opacity:0;transition:opacity .8s}#fade.on{opacity:1;transition:none}
+#mHud{display:none;position:fixed;z-index:3;top:18px;left:50%;transform:translateX(-50%);min-width:96px;height:72px;padding:0 24px;border-radius:36px;background:var(--cream);border:5px solid var(--bark);place-items:center;font-weight:700;font-size:40px;line-height:1}.mini #mHud{display:grid}.mini .pan{transform:translateY(calc(-100% - 30px))}.mini #panB{transform:translateY(calc(100% + 30px))}.mini main,.mini #kb{display:none}.mini{cursor:pointer}body.mini,.mini #c{touch-action:none}
 .ready #load{opacity:0;pointer-events:none}
 @keyframes pop{40%{transform:scale(1.18)}}
 @keyframes no{25%{translate:-9px}50%{translate:8px}75%{translate:-5px}}
 @media(max-width:760px){.card{right:16px;left:16px;width:auto!important;top:auto;bottom:20px;transform:none;padding:20px 20px 24px;border-width:6px;max-height:calc(100% - 100px)}.card h2{font-size:32px}}
-@media(max-width:560px){header{inset:18px 10px auto;gap:6px}#lvl,#who,#score,#snd{height:46px;min-height:46px}#lvl{padding:0 14px}#who{padding:0 12px;max-width:92px;font-size:15px}#score{padding:0 12px 0 8px;font-size:19px}#snd{width:46px}.r{gap:6px}}
+@media(max-width:560px){.mini #score{display:none}#mHud{left:44%;height:60px;font-size:32px;min-width:80px}header{inset:18px 10px auto;gap:6px}#lvl,#who,#score,#snd{height:46px;min-height:46px}#lvl{padding:0 14px}#who{padding:0 12px;max-width:92px;font-size:15px}#score{padding:0 12px 0 8px;font-size:19px}#snd{width:46px}.r{gap:6px}}
 @media(max-width:699px){#row::before{left:30%}:root{--s:min(76px,12.5vh)}}
 @media(pointer:coarse) and (max-width:900px){:root{--kh:clamp(150px,42vw,300px);--kb:10px}}
 @media(max-height:520px){:root{--mt:60px;--s:50px;--kh:clamp(130px,36vh,180px)}.card{top:8px;bottom:8px;transform:none;max-height:none}}
@@ -105,13 +108,21 @@ input{display:block;width:100%;height:54px;margin-top:4px;padding:0 18px;border:
  <div class="acts" style="margin-top:16px"><button class="alt" id="guest" type="button">Грати без входу</button><button class="alt" id="logout" type="button" hidden>Інший гравець</button></div>
  <p class="small">Увійди з тим самим ім’ям на іншому пристрої, і прогрес підтягнеться. Не використовуй пароль від пошти чи банку.</p>
 </section>
+<section class="card" id="story" hidden>
+ <p class="kind" id="sKind"></p><h2 id="sTitle"></h2><p class="tale" id="sText"></p>
+ <button class="go" id="sGo" type="button" data-go>Вирушаймо!</button>
+</section>
+<section class="card" id="mini" hidden>
+ <p class="kind" id="mKind"></p><h2 id="mTitle"></h2><p class="tale" id="mText"></p>
+ <div class="acts"><button class="go" id="mGo" type="button" data-go>Грати</button><button class="alt" id="mAgain" type="button" hidden>Ще раз</button><button class="alt" id="mSkip" type="button">Пропустити</button></div>
+</section>
 <section class="card" id="intro" hidden>
- <p class="kind" id="iKind"></p><h2 id="iTitle"></h2><div class="big" id="iLetters"></div><p id="iNote"></p>
+ <p class="kind" id="iKind"></p><p class="tale" id="iStory"></p><h2 id="iTitle"></h2><div class="big" id="iLetters"></div><p id="iNote"></p>
  <button class="go" id="play" type="button" data-go>Почати</button>
 </section>
 <section class="card" id="done" hidden>
  <svg id="dStars" viewBox="0 0 190 60" role="img"><path d="M30 3l8 17 19 2-14 13 4 19-17-10-17 10 4-19L3 22l19-2z"/><path d="M95 3l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z"/><path d="M160 3l8 17 19 2-14 13 4 19-17-10-17 10 4-19-14-13 19-2z"/></svg>
- <h2 id="dTitle"></h2><div class="big" id="dLetters"></div><p id="dNote"></p>
+ <h2 id="dTitle"></h2><p class="tale" id="dStory"></p><div class="big" id="dLetters"></div><p id="dNote"></p>
  <div class="acts"><button class="go" id="forward" type="button" data-go>Далі</button><button class="alt" id="again" type="button">Ще раз</button></div>
 </section>
 <section class="card" id="map" hidden>
@@ -119,6 +130,8 @@ input{display:block;width:100%;height:54px;margin-top:4px;padding:0 18px;border:
  <p>Зелені літери вже знайомі, жовті ще тренуємо.</p><div id="abc"></div><ol id="levels"></ol>
 </section>
 <canvas id="kb" aria-label="Клавіатура з підказкою, яким пальцем натискати"></canvas>
+<div id="mHud" aria-live="off"><span id="mN">0</span></div>
+<div id="fade"></div>
 <div id="load"><span id="msg">Білочка прокидається…</span></div>
 <script>addEventListener('error',e=>{if(!document.body.classList.contains('ready'))document.getElementById('msg').textContent='Не вдалося запустити 3D. Онови сторінку або відкрий її в іншому браузері.'},true)</script>
 <script type="module" src="js/main.js"></script>

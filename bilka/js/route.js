@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp, lerp, smooth, rng, uTime, NOISE, SUN } from './common.js';
 
 import { uBark, BARK_U, BARK_V } from './trees.js';
+import { Ground, Roof, SkyRoad } from './land.js';
 
 const TAU = Math.PI * 2;
 const LOOP = 3;                 // піврозмах ділянки, де білка оббігає гілку
@@ -43,6 +44,7 @@ function barkMaterial(uQ) {
           vec3 bk=mix(vec3(.075,.044,.029),vec3(.36,.23,.142),smoothstep(.08,.95,bt.r))*(.72+.55*tint);
           bk=mix(bk,vec3(.34,.33,.25),smoothstep(.55,.8,bt.g*.6+tint*.4)*.38*bt.r);
           float mh=mossH(mp); bk=mix(bk,mix(vec3(.030,.075,.012),vec3(.25,.37,.06),smoothstep(.2,.8,mh))*(.7+.6*tint),moss*.93);
+          if(thm()==42){ float sn=smoothstep(.25,.62,vON.y+(vn(mp*2.)-.5)*.6); bk=mix(bk,vec3(.80,.87,.97)*(.86+.2*mh),sn); } // узимку замість моху сніг
           float ring=.5+.5*sin(length(vBk)*90.);
           bk=mix(bk,mix(vec3(.55,.33,.16),vec3(.80,.56,.32),ring),vCut);
           diffuseColor.rgb=bk;`)
@@ -60,7 +62,7 @@ function leafMaterial(uQ, key = 'leaf') {
     sh.fragmentShader = 'varying vec2 vL;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         float vein=smoothstep(.05,.0,abs(vL.y))+.55*smoothstep(.12,.0,abs(fract(vL.x*6.-abs(vL.y)*2.2)-.5)-.02);
-        diffuseColor.rgb*=.82+.3*clamp(vein,0.,1.); `)
+        diffuseColor.rgb*=.82+.3*clamp(vein,0.,1.); if(thm()==42) diffuseColor.rgb=mix(diffuseColor.rgb*.55,vec3(.78,.85,.95),.62); `)
       .replace('#include <opaque_fragment>', `
         { vec3 sv=normalize((viewMatrix*vec4(${SUN.x},${SUN.y},${SUN.z},0.)).xyz); vec3 vd=normalize(vViewPosition);
           float t=pow(max(dot(-vd,sv),0.),2.)*.9+.16; outgoingLight+=diffuseColor.rgb*vec3(1.25,1.1,.45)*t*(.55+.45*abs(dot(normal,sv))); }
@@ -278,11 +280,15 @@ function mushroom(x, y, z, s) {
 }
 
 /* ---------- траса ---------- */
+// вид опори в кожній місцевості: гілки, земля з потічками, дахи, небо
+const KINDS = ['branch', 'ground', 'ground', 'sky', 'roof', 'ground', 'branch'];
 export class Route {
-  constructor(scene) { this.scene = scene; this.list = []; this.n = 0; this.ensure(0, true); }
+  constructor(scene) { this.scene = scene; this.list = []; this.theme = 0; this.n = 0; this.ensure(0, true); }
+  reset(theme) { this.list.forEach(b => b.dispose()); this.list = []; this.n = 0; this.theme = theme; this.ensure(0, true); }
+  make(n, a) { const k = KINDS[this.theme], gap = i => rng(i * 31 + 5).range(4.6, 5.8); return k === 'ground' ? new Ground(this.scene, n, a, gap(n), gap(n + 1), this.theme) : k === 'roof' ? new Roof(this.scene, n, a) : k === 'sky' ? new SkyRoad(this.scene, n, a) : new Branch(this.scene, n, a); }
   ensure(s, all) {
     let last = this.list.at(-1);
-    while (!last || last.b < s + 62) { const a = last ? last.b + rng(this.n * 31 + 5).range(4.6, 5.8) : -17; last = new Branch(this.scene, this.n++, a); this.list.push(last); if (!all) break; }
+    while (!last || last.b < s + 62) { const a = last ? last.b + rng(this.n * 31 + 5).range(4.6, 5.8) : -17; last = this.make(this.n++, a); this.list.push(last); if (!all) break; }
     if (this.list[0].b < s - 34) this.list.shift().dispose();
   }
   at(s) { return this.list.find(b => s <= b.b + 2.5) || this.list.at(-1); }

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://bilka.romaniv.workers.dev; base-uri 'none'; form-action 'self'">
+<meta name="robots" content="noindex">
+<meta name="bilka-api" content="https://bilka.romaniv.workers.dev/api/">
+<title>Запис голосу для «Білки на гілці»</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
+<style>
+:root{color-scheme:light;--cream:#fff3dc;--ink:#2e180b;--fox:#e2601a;--line:#d9b27a}
+*{box-sizing:border-box}body{margin:0;background:#0f231f;color:var(--ink);font:400 17px/1.45 Andika,"Trebuchet MS",sans-serif}
+main{width:min(760px,100%);margin:0 auto;padding:24px 16px 48px}.box{background:var(--cream);border-radius:28px;padding:26px 28px;margin-bottom:16px}
+h1{font-size:30px;line-height:1.15;margin:0 0 10px;text-wrap:balance}p{margin:0 0 12px}button{font:inherit;color:inherit;border:0;cursor:pointer;border-radius:26px;min-height:48px;padding:0 20px;background:#f0d9ae;font-weight:700}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}button:disabled{opacity:.5;cursor:default}
+#tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}#tabs [aria-pressed=true]{background:var(--ink);color:var(--cream)}
+#now{text-align:center}#word{font-weight:700;font-size:clamp(44px,11vw,92px);line-height:1.1;overflow-wrap:anywhere;min-height:1.1em}#tip{min-height:1.5em;color:#6d4a2c}
+#lv{height:12px;border-radius:6px;background:#ecd3a4;margin:14px auto;max-width:360px;overflow:hidden}#lv i{display:block;height:100%;width:0;background:var(--fox)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}#rec{background:var(--fox);color:#fff;min-height:64px;padding:0 34px;font-size:21px;border-radius:32px}#rec.on{background:#a3200f}
+#list{display:flex;flex-wrap:wrap;gap:6px;max-height:300px;overflow:auto}#list button{min-height:40px;padding:0 12px;border-radius:12px;font-size:16px}#list .ok{background:#4c8a2b;color:#fff}#list .cur{outline:3px solid var(--fox);outline-offset:1px}
+a{color:#9a3f08}label{display:flex;gap:8px;align-items:center;justify-content:center;margin-top:14px}input{width:20px;height:20px}
+</style>
+</head>
+<body><main>
+<section class="box"><h1>Запиши свій голос для гри</h1>
+<p>Натисни «Записати» або пробіл і скажи те, що на екрані. Запис сам зупиниться, обріжеться й вирівняється за гучністю. У грі на цьому пристрої твій голос зазвучить одразу.</p>
+<p>Почни з літер: їх 33, і це кілька хвилин. Для решти поки лишиться готовий голос.</p></section>
+<section class="box" id="now"><div id="tabs"></div><div id="word" aria-live="polite"></div><p id="tip"></p><div id="lv"><i></i></div>
+<div class="acts"><button id="prev">Назад</button><button id="rec">Записати</button><button id="next">Далі</button></div>
+<div class="acts" style="margin-top:10px"><button id="play">Послухати</button><button id="del">Стерти</button></div>
+<label><input type="checkbox" id="auto" checked>Одразу переходити до наступного</label></section>
+<section class="box"><p id="count"></p><div id="list"></div></section>
+<section class="box"><p>Щоб голос зазвучав у всіх, хто грає, збережи архів і надішли його в чат, де робимо гру.</p><div class="acts" style="justify-content:flex-start"><button id="zip">Зберегти архів</button></div><p style="margin:14px 0 0"><a href="./">Повернутися до гри</a></p></section>
+</main><script type="module" src="js/rec.js"></script></body></html>
