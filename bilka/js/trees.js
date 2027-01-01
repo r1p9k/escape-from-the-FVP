@@ -87,7 +87,7 @@ export function buildTrees(scene, W, WRAP, inst) {
         c=mix(c,mix(vec3(.76,.69,.58)*(.82+.25*t.g),vec3(.06,.052,.047),mk),vB);
         float key=max(dot(n,normalize(vec3(-.45,.5,.7))),0.), rim=pow(1.-abs(dot(n,normalize(vRel))),2.5)*max(dot(n,SUN)+.35,0.);
         c=c*(vec3(.36,.46,.46)+key*vec3(1.15,.98,.72))*mix(1.,.55,smoothstep(2.5,6.,vY))+rim*vec3(1.,.66,.3)*.4;
-        gl_FragColor=vec4(applyFog(c,vRel),1.); }` }));
+        gl_FragColor=vec4(applyFog(c*vec3(.42,.48,.52),vRel),1.); }` }));
   tm.frustumCulled = false; scene.add(tm);
 
   const pg = new THREE.PlaneGeometry(2, 2), f = new THREE.InstancedBufferGeometry(); f.index = pg.index; f.attributes.position = pg.attributes.position; f.attributes.uv = pg.attributes.uv;
@@ -109,6 +109,6 @@ export function buildTrees(scene, W, WRAP, inst) {
         vec3 lo=mix(vec3(.020,.065,.034),vec3(.17,.060,.014),h), hi=mix(vec3(.23,.42,.08),vec3(.90,.43,.07),h); hi=mix(hi,vec3(.52,.50,.09),(1.-abs(h*2.-1.))*.55);
         vec3 c=mix(lo,hi,l*1.15); float s=max(dot(normalize(vRel),SUN),0.);
         c+=hi*vec3(1.15,.95,.42)*(pow(s,3.)*.6*t.r*ao+max(dot(n,SUN),0.)*.22*ao);
-        gl_FragColor=vec4(applyFog(c,vRel),a); }` }));
+        gl_FragColor=vec4(applyFog(c*vec3(.36,.45,.50),vRel),a); }` }));
   fm.frustumCulled = false; scene.add(fm);
 }

@@ -23,12 +23,12 @@ export class Forest {
         void main(){ vec3 v=normalize(d); vec3 c=skyCol(v); float s=max(dot(v,SUN),0.);
           c+=vec3(1.,.86,.55)*(smoothstep(.9975,.9988,s)*2.2+pow(s,220.)*.9);
           vec2 cp=v.xz/(v.y+.18)*1.4+vec2(uTime*.006,0.); float cl=vn(cp)*.55+vn(cp*2.3)*.3+vn(cp*5.)*.15;
-          c=mix(c,vec3(1.,.93,.80)+pow(s,8.)*.4,smoothstep(.52,.85,cl)*.65*smoothstep(.03,.22,v.y));
+          c=mix(c,vec3(1.,.90,.74)*(.05+.34*pow(s,5.))+pow(s,8.)*.4,smoothstep(.52,.85,cl)*.65*smoothstep(.03,.22,v.y));
           float az=atan(v.x,-v.z);
           for(int i=0;i<4;i++){ float f=float(i); float h=ridge(az*(2.4+f*1.3)+cameraPosition.x*(.0006+f*.0011)+f*17.)*(.23-f*.035)-.015-f*.045;
             float m=smoothstep(h+.0022,h-.0022,v.y);
             vec3 rc=mix(vec3(.36,.60,.66),vec3(.10,.30,.25),f/3.); rc=mix(skyCol(vec3(v.x,max(v.y,0.),v.z)),rc,.34+f*.17);
-            rc+=vec3(.9,.6,.3)*pow(s,6.)*.14; rc=mix(rc,skyCol(v),smoothstep(h,h-.16,v.y)*.75);
+            rc*=mix(.10,.34,pow(s,3.)); rc+=vec3(.9,.6,.3)*pow(s,9.)*.10; rc=mix(rc,skyCol(v),smoothstep(h,h-.16,v.y)*.75);
             c=mix(c,rc,m); }
           gl_FragColor=vec4(c,1.); }`
     }));
@@ -39,7 +39,7 @@ export class Forest {
     for (let i = 0; i < n; i++) p.push(i / n * W + R() * 8, R.range(.8, 2.6), -R.range(3, 15), R() * 6.28); inst(g, 'aP', p, 4); g.instanceCount = n;
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
       vertexShader: `attribute vec4 aP; varying vec2 vU; varying float vA; uniform float uTime; ${WRAP} void main(){ vU=uv; float y=position.y*26.; vA=.5+.5*sin(uTime*.35+aP.w); gl_Position=projectionMatrix*viewMatrix*vec4(wrapX(aP.x)+position.x*aP.y+y*.55,y+1.,aP.z,1.); }`,
-      fragmentShader: 'varying vec2 vU; varying float vA; void main(){ float e=sin(vU.x*3.1416); gl_FragColor=vec4(vec3(1.,.80,.45)*e*e*smoothstep(0.,.6,vU.y)*smoothstep(1.,.8,vU.y)*(.05+.10*vA),1.); }' }));
+      fragmentShader: 'varying vec2 vU; varying float vA; void main(){ float e=sin(vU.x*3.1416); gl_FragColor=vec4(vec3(1.,.80,.45)*e*e*smoothstep(0.,.6,vU.y)*smoothstep(1.,.8,vU.y)*(.028+.06*vA),1.); }' }));
     m.frustumCulled = false; m.renderOrder = 10; this.scene.add(m);
   }
   motes() {
@@ -48,8 +48,8 @@ export class Forest {
     this.moteU = { uTime, uH: { value: 800 } };
     const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.moteU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `uniform float uTime,uH; varying float vA; void main(){ vec3 o=vec3(15.,6.,15.); vec3 q=position+vec3(sin(uTime*.4+position.y*3.)*.6-uTime*.25,sin(uTime*.3+position.x)*.5+uTime*.08,sin(uTime*.35+position.z)*.5);
-        vec3 c=cameraPosition; vec3 w=vec3(mod(q.x-c.x,30.)-15.+c.x,mod(q.y-c.y,12.)-6.+c.y,c.z-1.5-mod(q.z,16.)); vec4 v=viewMatrix*vec4(w,1.); vA=(.35+.65*pow(.5+.5*sin(uTime*1.7+position.x*9.),3.))*smoothstep(1.,3.,-v.z); gl_PointSize=uH*.035/-v.z*(.5+fract(position.x*7.)); gl_Position=projectionMatrix*v; }`,
-      fragmentShader: 'varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,0.,d); gl_FragColor=vec4(vec3(1.,.85,.45)*a*a*vA*.75,1.); }' }));
+        vec3 c=cameraPosition; vec3 w=vec3(mod(q.x-c.x,30.)-15.+c.x,mod(q.y-c.y,12.)-6.+c.y,c.z-1.5-mod(q.z,16.)); vec4 v=viewMatrix*vec4(w,1.); vA=(.35+.65*pow(.5+.5*sin(uTime*1.7+position.x*9.),3.))*smoothstep(1.,3.,-v.z); gl_PointSize=uH*.045/-v.z*(.5+fract(position.x*7.)); gl_Position=projectionMatrix*v; }`,
+      fragmentShader: 'varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,0.,d); gl_FragColor=vec4(vec3(1.,.82,.36)*a*a*vA*1.25,1.); }' }));
     m.frustumCulled = false; m.renderOrder = 11; this.scene.add(m);
   }
   leaves() { // листопад зі справжньою фізикою: опір повітря, планерування, пориви

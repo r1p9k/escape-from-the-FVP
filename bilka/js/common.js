@@ -39,7 +39,8 @@ vec3 skyCol(vec3 d){
   vec3 c=mix(vec3(.86,.60,.29),vec3(.26,.62,.68),smoothstep(-.02,.30,d.y));
   c=mix(c,vec3(.05,.27,.47),smoothstep(.22,.95,d.y));
   c=mix(c,vec3(.07,.24,.17),smoothstep(.04,-.42,d.y));
-  return c+vec3(1.,.62,.25)*(pow(s,5.)*.30+pow(s,40.)*.45);
+  c=mix(c*vec3(.045,.105,.13),c*vec3(.20,.30,.30),pow(s,3.)); // казкові сутінки: світло лишається тільки з боку сонця
+  return c+vec3(1.,.60,.26)*(pow(s,9.)*.13+pow(s,40.)*.42);
 }
 vec3 applyFog(vec3 c,vec3 rel){
   float D=length(rel);

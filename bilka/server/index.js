@@ -13,6 +13,7 @@ function clean(p) { // приймаємо лише відомі рівні, лі
   const o = { v: 1, stars: {}, letters: {}, avg: num(p?.avg, 60), acorns: Math.floor(num(p?.acorns, 1e7)) };
   for (const [k, v] of Object.entries(p?.stars || {})) if (IDS.has(k)) o.stars[k] = Math.floor(num(v, 3));
   for (const c of ALPHABET) { const L = p?.letters?.[c]; if (L) o.letters[c] = { n: num(L.n, 1e7), e: num(L.e, 1e7), t: num(L.t, 60), w: num(L.w, 6) }; }
+  const d = p?.daily; o.daily = { n: Math.floor(num(d?.n, 1e5)), last: /^\d{4}-\d\d-\d\d$/.test(d?.last || '') ? d.last : '' };
   return o;
 }
 

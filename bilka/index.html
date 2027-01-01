@@ -6,16 +6,20 @@
 <meta name="robots" content="noindex">
 <meta name="bilka-api" content="https://bilka.romaniv.workers.dev/api/">
 <title>Білка на гілці</title>
-<meta name="claude:search" content="Клавіатурний тренажер і навчальна програма з української абетки: 46 коротких рівнів від літер до складів і слів. Дитина друкує те, що бачить, а тривимірна руда білочка біжить гілками осіннього лісу, стрибає й ловить жолуді. Є вхід з іменем і паролем та збереження прогресу. Typing game, touch typing trainer, learn to read Ukrainian, 3D endless runner with a squirrel.">
+<meta name="claude:search" content="Клавіатурний тренажер і навчальна програма з української абетки: 46 коротких рівнів від літер до складів і слів, озвучка та щоденне тренування з реченнями. Дитина друкує те, що бачить, а тривимірна руда білочка біжить гілками осіннього лісу, стрибає й ловить жолуді. Є вхід з іменем і паролем та збереження прогресу. Typing game, touch typing trainer, learn to read Ukrainian, 3D endless runner with a squirrel.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&display=swap">
 <style>
-:root{color-scheme:light;--cream:#fff3dc;--bark:#4b2a16;--ink:#2e180b;--fox:#e2601a}
+:root{color-scheme:light;--cream:#fff3dc;--bark:#4b2a16;--ink:#2e180b;--fox:#e2601a;--night:#0f231f;--s:clamp(60px,12.5vh,112px);--mt:clamp(70px,10vh,98px);--kh:clamp(180px,36vh,390px);--kb:0px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;background:#33564a;color:var(--ink);font:400 17px/1.4 Andika,"Trebuchet MS",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+body{margin:0;background:#0f231f;color:var(--ink);font:400 17px/1.4 Andika,"Trebuchet MS",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
-body::after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 55%,rgba(10,26,20,.42))}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,transparent 55%,rgba(6,18,16,.5))}
+/* поки дитина друкує, літери й клавіатура стоять на рівному тлі, а ліс видно лише між ними */
+.pan{position:fixed;z-index:1;inset:0 0 auto;height:calc(var(--mt) + var(--s) + 22px);background:var(--night);transition:transform .5s cubic-bezier(.3,.7,.3,1)}#panB{inset:auto 0 0;height:calc(var(--kh) + var(--kb) + 6px)}
+.pan::after{content:"";position:absolute;inset:100% 0 auto;height:26px;background:linear-gradient(var(--night),transparent)}#panB::after{inset:auto 0 100%;background:linear-gradient(transparent,var(--night))}
+.carded #panT{transform:translateY(calc(-100% - 30px))}.carded #panB{transform:translateY(calc(100% + 30px))}
 header{position:fixed;z-index:3;inset:14px 16px auto;display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none}
 header>*{pointer-events:auto}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
@@ -29,7 +33,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 #snd{width:52px;padding:0}
 #snd[aria-pressed=false] .w{display:none}#snd[aria-pressed=true] .x{display:none}
 button:focus-visible{outline:3px solid #fff;outline-offset:2px}
-main{position:fixed;z-index:2;inset:clamp(72px,10.5vh,104px) 0 auto;height:calc(var(--s) + 34px);overflow:hidden;pointer-events:none;--s:clamp(64px,13vh,116px);-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 86%,transparent)}
+main{position:fixed;z-index:2;inset:var(--mt) 0 auto;height:calc(var(--s) + 34px);overflow:hidden;pointer-events:none;-webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 86%,transparent);mask:linear-gradient(90deg,transparent,#000 9%,#000 86%,transparent)}
 .carded main,.carded #kb{display:none}
 #row{position:absolute;inset:12px 0 0}
 #row::before{content:"";position:absolute;left:40%;top:-7px;width:calc(var(--s) + 14px);height:calc(var(--s) + 14px);margin-left:calc(var(--s)/-2 - 7px);border-radius:50%;background:rgba(255,255,255,.95);opacity:0;transition:opacity .2s}
@@ -38,15 +42,16 @@ main{position:fixed;z-index:2;inset:clamp(72px,10.5vh,104px) 0 auto;height:calc(
 .still .tile{transition:none}
 .tile span{width:100%;height:100%;display:grid;place-items:center;border-radius:50%;font-weight:700;font-size:calc(var(--s)*.62);line-height:1;padding-bottom:.06em;
  background:radial-gradient(circle,transparent 0 30%,#e3bb84 31% 32.5%,transparent 34% 44%,#e3bb84 45% 46.5%,transparent 48% 57%,#dcb077 58% 60%,transparent 61%),#f8dfb4;border:calc(var(--s)*.055) solid var(--bark);transition:background-color .15s,color .15s}
+.tile .space::after{content:"";width:46%;height:.2em;border:.075em solid var(--ink);border-top:0;border-radius:0 0 .08em .08em}.past .space::after{border-color:#fff}
 .past span{background:var(--fox);color:#fff}
 .tile .no{animation:no .34s}
-#kb{position:fixed;z-index:3;left:50%;bottom:0;width:min(1120px,100%);height:clamp(190px,38vh,400px);transform:translate(-50%,105%);transition:transform .35s;touch-action:manipulation;background:none}
+#kb{position:fixed;z-index:3;left:50%;bottom:var(--kb);width:min(1120px,100%);height:var(--kh);transform:translate(-50%,105%);transition:transform .35s;touch-action:manipulation;background:none}
 #kb.on{transform:translate(-50%,0)}
 .card{position:fixed;z-index:4;right:max(16px,6vw);top:50%;transform:translateY(-46%);width:min(460px,calc(100% - 32px));max-height:calc(100% - 110px);overflow:auto;padding:28px 30px 30px;border-radius:34px;background:var(--cream);border:7px solid var(--bark);box-shadow:0 9px 0 #2c170a}
 .card[hidden],[hidden]{display:none!important}
 .card h2{margin:0 0 16px;font-size:36px;line-height:1.08;text-wrap:balance}.card p{margin:0 0 18px}.card .kind{margin:0 0 4px;font-weight:700;color:#a13f0a}
 .big{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
-.big span{min-width:84px;height:84px;padding:0 14px .05em;display:grid;place-items:center;border-radius:42px;background:var(--fox);color:#fff;font-weight:700;font-size:52px;line-height:1}
+.big span{cursor:pointer;min-width:84px;height:84px;padding:0 14px .05em;display:grid;place-items:center;border-radius:42px;background:var(--fox);color:#fff;font-weight:700;font-size:52px;line-height:1}
 .big span:nth-child(n+7),.big:has(:nth-child(7)) span{min-width:52px;height:52px;font-size:30px;padding:0 8px .05em;border-radius:26px}
 .big .wide{min-width:0;height:54px;font-size:28px;border-radius:27px;padding:0 18px}
 .go{min-height:58px;padding:0 30px;border-radius:29px;background:var(--fox);color:#fff;font-weight:700;font-size:21px;box-shadow:0 5px 0 #8a3208}
@@ -62,15 +67,15 @@ input{display:block;width:100%;height:54px;margin-top:4px;padding:0 18px;border:
 #abc{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}#abc span{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;font-weight:700;background:#f0dfbd;color:#8b7355}#abc .ok{background:#4c8a2b;color:#fff}#abc .weak{background:#f0a01c;color:var(--ink)}
 #levels{list-style:none;margin:0;padding:0}#levels li{display:grid;grid-template-columns:78px minmax(0,1fr);gap:10px;align-items:center;padding:8px 0;border-top:2px solid #ecd3a4}#levels b{font-size:22px}#levels div{display:flex;flex-wrap:wrap;gap:6px}
 #levels button{flex:1 1 84px;min-height:50px;padding:4px 8px;border-radius:14px;background:#f0d9ae;font-weight:700;line-height:1.15}#levels i{display:block;font:400 14px/1.2 inherit;font-style:normal}#levels .cur{background:var(--fox);color:#fff}
-#load{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#33564a;color:var(--cream);font-weight:700;font-size:26px;text-align:center;padding:24px;transition:opacity .7s}
+#load{position:fixed;inset:0;z-index:9;display:grid;place-items:center;background:#0f231f;color:var(--cream);font-weight:700;font-size:26px;text-align:center;padding:24px;transition:opacity .7s}
 .ready #load{opacity:0;pointer-events:none}
 @keyframes pop{40%{transform:scale(1.18)}}
 @keyframes no{25%{translate:-9px}50%{translate:8px}75%{translate:-5px}}
 @media(max-width:760px){.card{right:16px;left:16px;width:auto!important;top:auto;bottom:20px;transform:none;padding:20px 20px 24px;border-width:6px;max-height:calc(100% - 100px)}.card h2{font-size:32px}}
 @media(max-width:560px){header{inset:18px 10px auto;gap:6px}#lvl,#who,#score,#snd{height:46px;min-height:46px}#lvl{padding:0 14px}#who{padding:0 12px;max-width:92px;font-size:15px}#score{padding:0 12px 0 8px;font-size:19px}#snd{width:46px}.r{gap:6px}}
-@media(max-width:699px){#row::before{left:30%}main{--s:min(76px,13vh)}}
-@media(pointer:coarse) and (max-width:900px){#kb{height:clamp(150px,42vw,300px);bottom:10px}}
-@media(max-height:520px){main{inset-block-start:62px;--s:54px}.card{top:8px;bottom:8px;transform:none;max-height:none}}
+@media(max-width:699px){#row::before{left:30%}:root{--s:min(76px,12.5vh)}}
+@media(pointer:coarse) and (max-width:900px){:root{--kh:clamp(150px,42vw,300px);--kb:10px}}
+@media(max-height:520px){:root{--mt:60px;--s:50px;--kh:clamp(130px,36vh,180px)}.card{top:8px;bottom:8px;transform:none;max-height:none}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script type="importmap">{"imports":{"three":"./lib/three.js","three/addons/":"./lib/addons/"}}</script>
@@ -86,6 +91,7 @@ input{display:block;width:100%;height:54px;margin-top:4px;padding:0 18px;border:
   <button id="snd" type="button" aria-label="Звук" aria-pressed="true"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M3 10v6h4l6 5V5L7 10z" fill="currentColor" stroke-linejoin="round"/><path class="w" d="M17 9.5c2 2 2 5 0 7M20 6.500c4 4 4 9 0 13"/><path class="x" d="M17.500 10l6 6m0-6l-6 6"/></svg></button>
  </div>
 </header>
+<div class="pan" id="panT"></div><div class="pan" id="panB"></div>
 <main><div id="row" role="status"></div></main>
 <section class="card" id="login" hidden>
  <h2 id="hi">Хто грає?</h2>

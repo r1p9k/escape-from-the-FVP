@@ -1,21 +1,25 @@
 // Хід гри: вхід → «сьогодні вчимо» → рівень на 20 натискань → «ми вивчили» → наступний рівень.
-import { LEVELS, KIND, PRESSES, ALPHABET, Deck, record, nextLevel, unlocked } from './program.js';
+import { LEVELS, KIND, PRESSES, ALPHABET, Deck, record, nextLevel, unlocked, drill, daily, today } from './program.js';
 import { Store } from './store.js';
 import { Typing } from './typing.js';
 
 const $ = id => document.getElementById(id);
-const NOTE = { letters: 'Натискай літеру, яку бачиш. Нові літери траплятимуться частіше.', syllables: 'Читай склад зліва направо й друкуй літеру за літерою.', words: 'Тепер справжні слова. Прочитай і надрукуй.', review: 'Згадаємо все, що вже вивчили.' };
+const NOTE = { letters: 'Натискай літеру, яку бачиш. Нові літери траплятимуться частіше.', syllables: 'Читай склад зліва направо й друкуй літеру за літерою.', words: 'Тепер справжні слова. Прочитай і надрукуй.', review: 'Згадаємо все, що вже вивчили.', drill: 'Ці літери ще не даються. Трохи потренуємо їх, і можна йти далі.', daily: 'Літери, слова й речення. Пробіл натискай великим пальцем.' };
+const TITLE = { letters: ['Сьогодні вчимо', 'Ми вивчили'], review: ['Повторюємо', 'Ми повторили'], drill: ['Потренуймо', 'Тепер виходить!'], daily: ['Сьогодні тренуємо', 'Тренування зроблено!'] };
 const plural = (n, a, b, c) => n % 10 === 1 && n % 100 !== 11 ? a : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? b : c;
 
 export class Game {
-  constructor(world) { // world: {press(full,n), miss(), wake(), celebrate(), card(on)}
+  constructor(world) { // world: {press(full,n), miss(), wake(), celebrate(), card(on), say(...тексти), hush(), fetch(текст)}
     this.w = world; this.store = new Store(); this.level = null;
     this.typing = new Typing({
       any: () => world.wake(),
-      good: (ch, r) => { this.done++; this.miss += r.misses; const hard = record(this.store.p, ch, r.time, r.misses); if (hard) this.hard[ch] = (this.hard[ch] || 0) + 1; this.bar(); world.press(r.full, r.n); },
-      bad: () => world.miss(), end: () => { this.timer = setTimeout(() => this.finish(), 1100); },
+      good: (ch, r) => { this.done++; this.miss += r.misses; if (ch !== ' ') { const hard = record(this.store.p, ch, r.time, r.misses); if (hard) this.hard[ch] = (this.hard[ch] || 0) + 1 + r.misses; } this.bar(); if (r.full) world.say(r.unit); // літеру чуємо після натискання, склад і слово — коли прочитано до кінця
+        world.press(r.full, r.n); },
+      bad: () => world.miss(), coming: w => world.fetch(w), help: c => { if (c !== ' ') world.say(c); }, // довго думає — підказуємо голосом
+       end: () => { this.timer = setTimeout(() => this.finish(), 1100); },
     });
-    $('play').onclick = () => this.play(); $('again').onclick = () => this.intro(this.level); $('forward').onclick = () => this.intro(LEVELS[this.level.n] || LEVELS.at(-1));
+    $('play').onclick = () => this.play(); $('again').onclick = () => this.intro(this.level); $('forward').onclick = () => this.intro(this.then || nextLevel(this.store.p));
+    $('iLetters').onclick = $('dLetters').onclick = e => { const t = e.target.closest('span')?.textContent; if (t) { world.wake(); world.say(t); } };
     $('lvl').onclick = () => this.map(); $('mapClose').onclick = () => this.mapBack(); $('who').onclick = () => this.account();
     $('guest').onclick = () => this.ready(); $('logout').onclick = () => { this.store.logout(); this.score(); this.account(); };
     $('create').onclick = () => this.enter(true); $('auth').addEventListener('submit', e => { e.preventDefault(); this.enter(false); });
@@ -47,21 +51,26 @@ export class Game {
   chips(box, text, cls = () => '') { box.replaceChildren(...[...text].map(c => { const s = document.createElement('span'); s.textContent = c; s.className = cls(c); return s; })); }
   intro(l) {
     this.typing.stop(); this.level = l; this.head(); this.open('intro');
-    $('iKind').textContent = `Рівень ${l.n}. ${KIND[l.kind]}`; $('iTitle').textContent = l.kind === 'letters' ? 'Сьогодні вчимо' : l.kind === 'review' ? 'Повторюємо' : 'Читаємо з літерами';
+    $('iKind').textContent = `Рівень ${l.n}. ${KIND[l.kind]}`; $('iTitle').textContent = TITLE[l.kind]?.[0] || 'Читаємо з літерами'; if (l.kind === 'daily') $('iKind').textContent = `${KIND.daily}. День ${l.day}`;
     this.chips($('iLetters'), l.kind === 'review' ? LEVELS.filter(x => x.kind === 'letters' && x.block > l.block - 4 && x.block <= l.block).map(x => x.fresh).join('') : l.fresh);
+    if (l.kind !== 'review') { for (const c of l.fresh) this.w.fetch(c); this.w.say(...l.fresh); }
     $('iNote').textContent = NOTE[l.kind] + (l.fresh.includes('Ґ') ? ' Літеру Ґ набирають клавішами AltGr + Г.' : '');
   }
-  head() { $('lvlN').textContent = `Рівень ${this.level.n}`; $('bar').style.width = '0%'; }
-  play() { this.w.wake(); this.done = 0; this.miss = 0; this.hard = {}; this.open(null); $('bar').style.width = '0%'; document.activeElement?.blur?.(); this.deck = new Deck(this.level, this.store.p); this.typing.begin(this.deck); }
-  bar() { $('bar').style.width = Math.min(100, this.done / PRESSES * 100) + '%'; }
+  head() { $('lvlN').textContent = this.level.kind === 'daily' ? 'Тренування' : `Рівень ${this.level.n}`; $('bar').style.width = '0%'; }
+  play() { this.w.wake(); this.w.hush(); this.done = 0; this.miss = 0; this.hard = {}; this.open(null); $('bar').style.width = '0%'; document.activeElement?.blur?.(); this.deck = new Deck(this.level, this.store.p); this.typing.begin(this.deck); }
+  bar() { $('bar').style.width = Math.min(100, this.done / (this.level.presses || PRESSES) * 100) + '%'; }
   finish() {
-    const l = this.level, p = this.store.p, stars = this.miss <= 1 ? 3 : this.miss <= 5 ? 2 : 1; p.stars[l.id] = Math.max(p.stars[l.id] || 0, stars); this.store.save(); this.w.celebrate(); this.open('done');
-    $('dTitle').textContent = l.kind === 'letters' ? 'Ми вивчили' : l.kind === 'review' ? 'Ми повторили' : 'Ми прочитали';
-    const used = l.kind === 'letters' ? l.fresh : [...new Set(this.deck.out.join(''))].join(''); const weak = Object.entries(this.hard).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+    const l = this.level, p = this.store.p, stars = this.miss <= 1 ? 3 : this.miss <= 5 ? 2 : 1, weak = Object.entries(this.hard).sort((a, b) => b[1] - a[1]).slice(0, 3).map(x => x[0]);
+    // одна зірка: рівень ще не зараховано, спершу коротке тренування; після нього далі можна завжди
+    const need = stars === 1 && !p.stars[l.id] && l.kind !== 'drill' && l.kind !== 'daily' && weak.length > 0;
+    if (l.kind === 'daily') { const d = p.daily; if (d.last !== today()) p.daily = { n: d.n + 1, last: today() }; } else if (l.kind === 'drill') p.stars[l.id] = Math.max(p.stars[l.id] || 0, 1); else if (!need) p.stars[l.id] = Math.max(p.stars[l.id] || 0, stars);
+    this.then = need ? drill(l, weak) : l.kind === 'daily' ? daily(p) : LEVELS[l.n] || daily(p); this.store.save(); this.w.celebrate(); this.open('done');
+    $('dTitle').textContent = need ? 'Майже вийшло!' : TITLE[l.kind]?.[1] || 'Ми прочитали';
+    const used = l.kind !== 'review' ? l.fresh : [...new Set(this.deck.out.join(''))].join('');
     if (l.kind === 'syllables' || l.kind === 'words') { $('dLetters').replaceChildren(...[...new Set(this.deck.out)].slice(0, 6).map(w => { const s = document.createElement('span'); s.textContent = w; s.className = 'wide'; return s; })); } else this.chips($('dLetters'), used);
     $('dStars').querySelectorAll('path').forEach((s, i) => s.classList.toggle('on', i < stars)); $('dStars').setAttribute('aria-label', `${stars} ${plural(stars, 'зірка', 'зірки', 'зірок')} з 3`);
-    $('dNote').textContent = weak.length ? `Ще потренуємо: ${weak.join(', ')}. ${weak.length > 1 ? 'Ці літери траплятимуться' : 'Ця літера траплятиметься'} частіше.` : 'Без вагань! Можна йти далі.';
-    $('forward').textContent = l.n < LEVELS.length ? `Рівень ${l.n + 1}` : 'Ще раз останній';
+    $('dNote').textContent = need ? `Потренуймо ${weak.join(', ')}, і рівень ${l.n} буде пройдено.` : l.kind === 'daily' ? `День ${p.daily.n}. Приходь завтра!` : l.kind === 'drill' ? 'Рівень пройдено. Можна йти далі.' : weak.length ? `Ще потренуємо: ${weak.join(', ')}. ${weak.length > 1 ? 'Ці літери траплятимуться' : 'Ця літера траплятиметься'} частіше.` : 'Без вагань! Можна йти далі.';
+    $('forward').textContent = need ? 'Потренувати' : l.kind === 'daily' ? 'Ще одне' : l.n < LEVELS.length ? `Рівень ${l.n + 1}` : 'Щоденне тренування'; $('again').hidden = l.kind === 'daily' || l.kind === 'drill';
   }
 
   /* програма */
@@ -69,6 +78,7 @@ export class Game {
     this.back = document.querySelector('.card:not([hidden])')?.id || null; if (this.back === 'map') return this.mapBack(); if (!this.back) this.typing.stop(); const p = this.store.p, cur = nextLevel(p); this.open('map');
     const rows = []; for (const l of LEVELS) { let r = rows[l.block]; if (!r) { r = rows[l.block] = document.createElement('li'); const b = document.createElement('b'); b.textContent = [...l.fresh].join(' '); const d = document.createElement('div'); r.append(b, d); }
       const b = document.createElement('button'), st = p.stars[l.id] || 0; b.type = 'button'; b.disabled = !unlocked(p, l); b.className = l === cur ? 'cur' : ''; b.innerHTML = '<span></span><i></i>'; b.firstChild.textContent = { letters: 'Літери', syllables: 'Склади', words: 'Слова', review: 'Разом' }[l.kind]; b.lastChild.textContent = st ? '★'.repeat(st) : b.disabled ? 'потім' : 'грати'; b.setAttribute('aria-label', `Рівень ${l.n}, ${KIND[l.kind]}`); b.onclick = () => this.intro(l); r.lastChild.append(b); }
+    if (cur.kind === 'daily') { const r = document.createElement('li'), b = document.createElement('b'), d = document.createElement('div'), g = document.createElement('button'); b.textContent = 'А–Я'; g.type = 'button'; g.className = 'cur'; g.textContent = 'Щоденне тренування'; g.onclick = () => this.intro(cur); d.append(g); r.append(b, d); rows.push(r); }
     $('levels').replaceChildren(...rows); this.chips($('abc'), ALPHABET.join(''), c => { const L = p.letters[c]; return !L || L.n < 4 ? 'off' : L.w > 1.5 ? 'weak' : 'ok'; }); $('levels').querySelector('.cur')?.scrollIntoView({ block: 'center' });
   }
   mapBack() { if (this.back && this.back !== 'intro') this.open(this.back); else this.intro(this.level || nextLevel(this.store.p)); }
