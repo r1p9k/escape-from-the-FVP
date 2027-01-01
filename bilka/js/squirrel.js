@@ -254,16 +254,12 @@ export class Squirrel {
     this.tailSim(dt, c, { sit, G, A, ph, up, side, flipQ, T });
     this.headPos = B[HEAD].position; return steps;
   }
-  // сидячи: роззирається, вмивається, гризе жолудь, стає стовпчиком
+  // сидячи: роззирається, вмивається, стає стовпчиком
   idle(dt, sit, c) {
     const a = this.act; a.t += dt; if (sit < .5) { a.k = 'look'; a.t = 0; a.T = 1.6; a.w = damp(a.w, 0, 14, dt); }
-    else if (a.t > a.T) { const list = a.k === 'look' ? ['wash', 'eat', 'eat', 'tall'] : ['look']; a.k = list[Math.floor(Math.random() * list.length)]; a.t = 0; a.w = 0; a.T = { look: 1.6 + Math.random() * 2, wash: 2.6, eat: 3.6, tall: 1.8 }[a.k]; }
+    else if (a.t > a.T) { const list = a.k === 'look' ? ['wash', 'tall', 'wash'] : ['look']; a.k = list[Math.floor(Math.random() * list.length)]; a.t = 0; a.w = 0; a.T = { look: 1.6 + Math.random() * 2, wash: 2.6, eat: 3.6, tall: 1.8 }[a.k]; }
     else a.w = smooth(0, .35, a.t) * smooth(a.T, a.T - .35, a.t);
     return a;
-  }
-  holdNut(nut) { // жолудь у лапках
-    const a = this.act, w = a.k === 'eat' ? a.w * this.S.sit : 0, B = this.bones; nut.visible = w > .05; if (!nut.visible) return;
-    nut.position.lerpVectors(B[FORE + 2].position, B[FORE + 5].position, .5).add(V(.055, .02, 0).applyQuaternion(B[HEAD].quaternion)); nut.quaternion.copy(B[HEAD].quaternion).multiply(Q().setFromEuler(new THREE.Euler(this.S.t * 1.5, 0, 1.35))); nut.scale.setScalar(.5 * w);
   }
   tailSim(dt, c, { sit, G, A, ph, up, side, flipQ, T }) {
     const N = this.tail, B = this.bones, S = this.S, anchor = V(-.15, .05, 0).applyQuaternion(B[PEL].quaternion).add(B[PEL].position);

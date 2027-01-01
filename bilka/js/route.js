@@ -5,6 +5,8 @@ import { clamp, lerp, smooth, rng, uTime, NOISE, SUN } from './common.js';
 
 import { uBark, BARK_U, BARK_V } from './trees.js';
 import { Ground, Roof, SkyRoad } from './land.js';
+import { uMat, uMatN, MATS } from './tex.js';
+import { makeBird } from './friends.js';
 
 const TAU = Math.PI * 2;
 const LOOP = 3;                 // піврозмах ділянки, де білка оббігає гілку
@@ -32,24 +34,23 @@ const bendLeaf = sh => {
 
 function barkMaterial(uQ) {
   return patch(new THREE.MeshStandardMaterial({ roughness: .93 }), uQ, 'bark', sh => {
-    bendBark(sh); sh.uniforms.uBark = uBark;
+    bendBark(sh); Object.assign(sh.uniforms, { uBark, uMat, uMatN });
     sh.vertexShader = 'varying vec2 vBk; varying vec3 vON,vLP; varying float vCut; attribute float aCut;\n' + sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\nvBk=uv; vON=objectNormal; vLP=position; vCut=aCut;');
-    sh.fragmentShader = `uniform sampler2D uBark; varying vec2 vBk; varying vec3 vON,vLP; varying float vCut; ${NOISE}
+    sh.fragmentShader = `uniform sampler2D uBark; varying vec2 vBk; varying vec3 vON,vLP; varying float vCut; ${NOISE}${MATS}
       float mossH(vec2 p){ return vn(p*19.)*.6+vn(p*43.)*.4; }
       ` + sh.fragmentShader
         .replace('#include <color_fragment>', `#include <color_fragment>
-          vec4 bt=texture2D(uBark,vBk); vec2 mp=vBk*vec2(3.4,1.7); float tint=vn(mp*.8+3.)*.6+vn(mp*2.3)*.4;
+          vec4 bt=texture2D(uBark,vBk); vec2 bu=vec2(vBk.y,vBk.x*2.); vec3 sc=texture(uMat,vec3(bu,11.)).rgb, sm=texture(uMat,vec3(bu*.8+.3,13.)).rgb, sn=texture(uMatN,vec3(bu,11.)).rgb; bt.r=clamp(dot(sc,vec3(5.)),0.,1.); vec2 mp=vBk*vec2(3.4,1.7); float tint=vn(mp*.8+3.)*.6+vn(mp*2.3)*.4;
           // мох росте згори й заповзає в борозни
           float moss=smoothstep(.30,.95,vON.y+(vn(mp*vec2(.9,2.2))-.5)*1.5+(vn(mp*5.)-.5)*.5-(bt.r-.5)*.55)*smoothstep(.34,.62,vn(mp*vec2(.33,.6)+9.));
-          vec3 bk=mix(vec3(.075,.044,.029),vec3(.36,.23,.142),smoothstep(.08,.95,bt.r))*(.72+.55*tint);
-          bk=mix(bk,vec3(.34,.33,.25),smoothstep(.55,.8,bt.g*.6+tint*.4)*.38*bt.r);
+          vec3 bk=sc*vec3(2.55,2.0,1.7)*(.7+.6*tint); bk=mix(bk,sm*2.,smoothstep(.55,.75,bt.g*.6+tint*.4)*.5);
           float mh=mossH(mp); bk=mix(bk,mix(vec3(.030,.075,.012),vec3(.25,.37,.06),smoothstep(.2,.8,mh))*(.7+.6*tint),moss*.93);
           if(thm()==42){ float sn=smoothstep(.25,.62,vON.y+(vn(mp*2.)-.5)*.6); bk=mix(bk,vec3(.80,.87,.97)*(.86+.2*mh),sn); } // узимку замість моху сніг
           float ring=.5+.5*sin(length(vBk)*90.);
           bk=mix(bk,mix(vec3(.55,.33,.16),vec3(.80,.56,.32),ring),vCut);
           diffuseColor.rgb=bk;`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          { vec2 gr=(bt.ba-.5)*160.*.030*(1.-moss*.75)*(1.-vCut); float hx=dot(gr,dFdx(vBk)),hy=dot(gr,dFdy(vBk));
+          { vec2 gr=-(sn.yx*2.-1.)*vec2(3.4,1.7)*1.1*(1.-moss*.6)*(1.-vCut); float hx=dot(gr,dFdx(vBk)),hy=dot(gr,dFdy(vBk));
             vec3 P=-vViewPosition; vec3 sx=dFdx(P),sy=dFdy(P);
             vec3 r1=cross(sy,normal),r2=cross(normal,sx); float dt=dot(sx,r1)*faceDirection;
             vec3 nn=abs(dt)*normal-sign(dt)*(hx*r1+hy*r2); float nl=dot(nn,nn); if(nl>1e-20&&nl<1e20) normal=nn/sqrt(nl); }`);
@@ -94,22 +95,6 @@ export function makeAcorn(gold = true) {
     new THREE.MeshStandardMaterial({ color: '#7a4a22', roughness: .9 }));
   g.add(body, cap); return g;
 }
-
-/* ---------- синичка ---------- */
-function makeBird() {
-  const g = new THREE.Group(), ball = (col, x, y, z, sx, sy, sz, r = .8) => {
-    const m = new THREE.Mesh(ballGeo, new THREE.MeshStandardMaterial({ color: col, roughness: r })); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; return m; };
-  g.add(ball('#f2c91d', 0, .2, 0, .17, .165, .15), ball('#5d7f86', -.05, .235, 0, .165, .14, .145), ball('#20262b', .13, .17, 0, .05, .11, .03));
-  const tail = ball('#3a5560', -.27, .2, 0, .15, .022, .045); tail.rotation.z = -.35; g.add(tail);
-  for (const s of [-1, 1]) { const w = ball('#48707c', -.06, .235, s * .125, .15, .085, .035); w.rotation.z = -.25; g.add(w);
-    const leg = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, .09), new THREE.MeshStandardMaterial({ color: '#4a4038' })); leg.position.set(.01, .035, s * .05); g.add(leg); }
-  const head = new THREE.Group(); head.position.set(.09, .37, 0);
-  head.add(ball('#1a2025', 0, 0, 0, .115, .108, .108, .5));
-  for (const s of [-1, 1]) head.add(ball('#ffffff', .03, -.02, s * .068, .06, .05, .045), ball('#05070a', .072, .03, s * .075, .02, .02, .02, .1), ball('#ffffff', .085, .04, s * .083, .006, .006, .006, .1));
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(.025, .08, 10), new THREE.MeshStandardMaterial({ color: '#3b3630' })); beak.rotation.z = -Math.PI / 2; beak.position.set(.135, 0, 0); head.add(beak);
-  g.add(head); g.userData.head = head; return g;
-}
-const ballGeo = new THREE.SphereGeometry(1, 24, 18);
 
 /* ---------- геометрія кори ---------- */
 class Bark {
@@ -266,7 +251,7 @@ class Branch {
   dispose() {
     this.scene.remove(this.group);
     for (const m of this.meshes) { m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial.dispose(); m.dispose?.(); }
-    this.props.forEach(p => p.o.traverse(o => { if (o.isMesh) { if (o.geometry !== ballGeo && o.geometry !== mushGeo[0] && o.geometry !== mushGeo[1]) o.geometry.dispose(); if (!mushMat.includes(o.material)) o.material.dispose(); } }));
+    this.props.forEach(p => p.o.traverse(o => { if (o.isMesh && !o.userData.keep) { if (o.geometry !== mushGeo[0] && o.geometry !== mushGeo[1]) o.geometry.dispose(); if (!mushMat.includes(o.material)) o.material.dispose(); } }));
   }
 }
 

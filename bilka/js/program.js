@@ -108,7 +108,8 @@ export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth
 // Після 46 рівнів: щодня найслабші літери, слова з ними й два речення
 export function daily(p) {
   const last = LEVELS.at(-1), hard = c => { const L = p.letters[c] || { n: 0, e: 0, t: 3, w: 1 }; return L.w * 2 + L.t + 4 * L.e / (L.n + 3) + 6 / (L.n + 2) + Math.random() * .6; };
-  const weak = [...ALPHABET].sort((a, b) => hard(b) - hard(a)).slice(0, 3), plan = [...weak, ...weak], tail = () => plan.slice(-4).join('').slice(-3);
+  const weak = [...ALPHABET].sort((a, b) => hard(b) - hard(a)).slice(0, 3); for (const o of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) { const q = o.map(i => weak[i]); if (!isBad([...q, ...q].join(''))) { weak.splice(0, 3, ...q); break; } } // літери поспіль не мають складатись у грубе слово
+  const plan = [...weak, ...weak], tail = () => plan.slice(-4).join('').slice(-3);
   const take = (list, n) => { const s = list.map(w => [w, weak.filter(c => w.includes(c)).length + Math.random() * .9]).sort((a, b) => b[1] - a[1]); for (const [w] of s) if (n && !plan.includes(w) && !isBad(tail() + w)) { plan.push(w); n--; } };
   take(WORDS, 4); take(SENTENCES, 2); return { id: 'daily', n: LEVELS.length + 1, block: last.block, kind: 'daily', fresh: weak.join(''), known: last.known, pool: last.pool, plan, presses: plan.join('').length, day: (p.daily?.n || 0) + (p.daily?.last === today() ? 0 : 1) };
 }
@@ -128,7 +129,7 @@ export class Deck {
     let s = 0, m = 0; for (const c of w) { const k = this.need(c); s += k; m = Math.max(m, k); }
     let k = Math.pow(m * .6 + s / w.length * .4, 1.5) / (1 + 1.6 * (this.seen[w] || 0));
     if (this.l.kind === 'words' || this.l.kind === 'syllables') { if (![...w].some(c => this.l.fresh.includes(c))) k *= .25; if (w.length > 6) k *= .5; }
-    if (this.l.kind === 'review' && w.length === 1) k *= 3; if (this.l.kind === 'drill' && this.l.fresh.includes(w)) return 3 * this.l.known.length / this.l.fresh.length; return k;
+    if (this.l.kind === 'review' && w.length === 1) k *= 3; if (this.l.kind === 'drill' && this.l.fresh.includes(w)) return (this.out.filter(x => this.l.fresh.includes(x)).length < (this.out.length + 1) * .36 ? 60 : 3) * this.l.known.length / this.l.fresh.length; return k;
   }
   next() { // null — рівень укомплектовано
     if (this.l.plan) { const w = this.plan.shift(); if (!w) return null; this.out.push(w); this.total += w.length; return w; }

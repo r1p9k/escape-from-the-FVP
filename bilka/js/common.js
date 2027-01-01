@@ -33,6 +33,9 @@ float vs(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*f*(f*(f*6.-15.)+10.);
   return clamp(.5+n*.95,0.,1.);}
 `;
 
+// плями світла крізь крони: однакові для землі й трави
+export const DAPPLE = 'float dapple(vec2 p){ float a=vn(p*vec2(.16,.24)+3.)*.65+vn(p*vec2(.55,.8))*.35; return mix(.50,1.28,smoothstep(.36,.60,a)); }\n';
+
 export const SKY = /* glsl */`
 const vec3 SUN=${v3(SUN)};
 ${PALETTE}
@@ -48,7 +51,7 @@ vec3 skyCol(vec3 d){
 }
 vec3 applyFog(vec3 c,vec3 rel){
   float D=length(rel);
-  float f=1.-exp(-pow(D*.0145,1.7));
+  int q=thm(); float f=1.-exp(-pow(D*(q==7||q==14?.0108:.0145),1.7));
   float low=smoothstep(-2.,-15.,rel.y+cameraPosition.y)*.6*smoothstep(4.,18.,D);
   c=mix(c,skyCol(rel/max(D,.001)),clamp(f+low*(1.-f),0.,1.));
   return (c.r>=0.&&c.g>=0.&&c.b>=0.)?min(c,vec3(40.)):vec3(.1); // жоден зламаний піксель не потрапляє у світіння

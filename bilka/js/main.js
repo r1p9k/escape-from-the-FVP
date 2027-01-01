@@ -4,7 +4,9 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { clamp, lerp, smooth, damp, uTime, SUN } from './common.js';
-import { Route, makeAcorn } from './route.js';
+import { Route } from './route.js';
+import { ready } from './tex.js';
+import { uCam } from './kit.js';
 import { Forest } from './forest.js';
 import { Squirrel } from './squirrel.js';
 import { Game } from './game.js';
@@ -41,18 +43,18 @@ addEventListener('resize', resize);
 /* ---------- стан бігу ---------- */
 const G = 17, first = route.list[0];
 const st = { s: first.xt + 1.6, v: 0, goal: first.xt + 1.6, br: first, mode: 'run', h: 0, hv: 0, hop: 0, jumps: 0, rest: 9, air: null, pos: V(), vel: V(), wantHop: 0, card: false };
-const acorn = makeAcorn(); acorn.visible = false; scene.add(acorn); let acornState = null;
-const nut = makeAcorn(false); scene.add(nut);
 /* ---------- місцевість ---------- */
 const OFF = [[0, 0, 0], [0, 0, -13], [0, 0, -27], [0, -21, -4], [0, 0, 0], [0, 0, -7], [0, 0, 0]]; // куди відсунуто ліс
 function look(t, off = OFF[t]) {
-  const L = LIGHT[t]; uTheme.value = scene.fog.density = t; uDim.value.set(...L.dim); uOff.value.set(...off); hemi.color.set(L.h[0]); hemi.groundColor.set(L.h[1]); hemi.intensity = L.h[2]; key.color.set(L.k[0]); key.intensity = L.k[1]; rim.color.set(L.r[0]); rim.intensity = L.r[1]; renderer.toneMappingExposure = L.exp;
-  forest.trees.forEach(m => { m.visible = t !== 4; }); forest.beams.visible = t < 2 || t === 6; forest.snow.visible = t === 6; forest.fall = t < 3; scenery.show(t);
+  const L = LIGHT[t]; uTheme.value = scene.fog.density = t; uDim.value.set(...L.dim); uOff.value.set(...off); hemi.color.set(L.h[0]); hemi.groundColor.set(L.h[1]); hemi.intensity = L.h[2] * .55; env(t); { const f = t === 2 || t === 4 || t === 5, c = key.shadow.camera; Object.assign(c, f ? { left: -20, right: 20, top: 15, bottom: -12, far: 46 } : { left: -12, right: 12, top: 10, bottom: -9, far: 30 }); c.updateProjectionMatrix(); key.shadow.normalBias = f ? .04 : .022; } key.color.set(L.k[0]); key.intensity = L.k[1]; rim.color.set(L.r[0]); rim.intensity = L.r[1]; renderer.toneMappingExposure = L.exp;
+  forest.trees.forEach(m => { m.visible = t === 0 || t === 6; }); forest.beams.visible = t === 0 || t === 6; forest.snow.visible = t === 6; forest.fall = t < 3; scenery.show(t);
 }
+const pm = new THREE.PMREMGenerator(renderer), envs = {}; scene.environmentIntensity = .6;
+function env(t) { if (!envs[t]) { const s = new THREE.Scene(); s.add(forest.dome); envs[t] = pm.fromScene(s, .02, .1, 900).texture; scene.add(forest.dome); } scene.environment = envs[t]; } // кольори неба підсвічують усе довкола
 const world = { theme: 0, friends: [] };
 function veil() { const f = $('fade'); f.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('on'))); } // перехід між картинами крізь темряву
 function enter(theme, pals) {
-  friends.hideGoal(); if (theme !== world.theme) { veil(); world.theme = theme; route.reset(theme); const b = route.list[0]; Object.assign(st, { s: b.xt + 1.6, goal: b.xt + 1.6, v: 0, br: b, mode: 'run', h: 0, hv: 0, hop: 0, prep: 0, wantHop: 0, air: null }); st.footBr = null; acornState = null; camS.init = false; sq.S.started = false; }
+  friends.hideGoal(); if (theme !== world.theme) { veil(); world.theme = theme; route.reset(theme); const b = route.list[0]; Object.assign(st, { s: b.xt + 1.6, goal: b.xt + 1.6, v: 0, br: b, mode: 'run', h: 0, hv: 0, hop: 0, prep: 0, wantHop: 0, air: null }); st.footBr = null; camS.init = false; sq.S.started = false; }
   world.friends = pals; look(theme); friends.set(pals, theme === 3);
 }
 function goalAt(kind) { const b = st.br, x = clamp(st.s + (kind === 'cloud' ? -3.2 : kind === 'hedgehog' ? -2.5 : -3.1), b.a + 1, b.b - 1.3), p = b.surface(x, 0, V()); if (kind === 'cloud') p.y -= .3; else if (b.flat) p.z -= world.theme === 4 ? .15 : 1.1; return p; }
@@ -85,7 +87,7 @@ function takeoff() {
   const br = st.br, nx = route.next(br); if (!nx) return; const x0 = st.s, x1 = nx.a + .9, D = x1 - x0, v = Math.max(st.v, 7);
   const T = clamp(D / v, .62, .84), from = surf(br, x0, 0, V()), to = surf(nx, x1, 0, V()); from.addScaledVector(V(0, 1, 0), st.h);
   st.air = { t: 0, T, from, to, x0, x1, vy: (to.y - from.y + .5 * G * T * T) / T, nx, flip: ++st.jumps % 2 === 0 }; st.mode = 'air'; st.h = 0; st.hv = 0; st.hop = 0;
-  turn(); if (st.wantHop) { st.wantHop--; const u = .5, t = T * u; acornState = { s: lerp(x0, x1, u) + .3, t: 0, got: false, at: V(lerp(x0, x1, u) + .3, from.y + st.air.vy * t - .5 * G * t * t + .42, lerp(from.z, to.z, u)) }; }
+  turn(); if (st.wantHop) st.wantHop--;
   br.hit(x0, 1.5); sound.jump(); forest.burst(from, 7, 1.6);
 }
 function land() {
@@ -93,9 +95,9 @@ function land() {
   st.br.hit(st.s, Math.abs(vy) * .30); sq.land(vy); sound.land(1); if (!calm) camS.kick = 1; forest.burst(a.to, 16, 2.2); forest.spark(a.to, 14, { color: '#c9a273', power: 1.5, size: .12, glow: .8, grav: 2 });
 }
 function prepHop() { st.prep = .001; st.wantHop--; } // коротке присідання перед поштовхом
-function startHop() { // стрибок за жолудем: траєкторія балістична, жолудь висить у її вершині
+function startHop() { // радісний стрибок: траєкторія балістична
   st.prep = 0; turn(); const v0 = 5.0, up = v0 / G; st.hv = v0; st.h = .001; st.hop = 1; st.hopT = 0; st.hopDur = 2 * up; st.hopV = clamp(st.v, 4.5, 8.5); st.goal = route.safeGoal(Math.max(st.goal, st.s + st.hopV * 2 * up + .5));
-  acornState = { s: st.s + st.hopV * up + .34, t: 0, got: false }; sound.jump(); st.br.hit(st.s, .5);
+  sound.jump(); st.br.hit(st.s, .5);
 }
 function advance(dt) {
   if (st.mode === 'air') { const a = st.air; a.t += dt; if (a.t >= a.T) land(); return; }
@@ -113,7 +115,7 @@ const fwd = V(1, 0, 0), up = V(0, 1, 0), tmp = V();
 function pose(dt) {
   if (world.theme === 3) { // у літачку: білка сидить за кермом, летить увесь літачок
     const prev = st.pos.clone(); surf(st.br, st.s, 0, st.pos); st.pos.y += st.h; st.vel.subVectors(st.pos, prev).divideScalar(Math.max(dt, 1e-3)); if (st.vel.length() > 60) st.vel.set(0, 0, 0); fwd.set(1, clamp(st.vel.y * .04, -.25, .25), Math.sin(uTime.value * .8) * .06).normalize(); up.set(0, 1, Math.sin(uTime.value * 1.3) * .08).normalize();
-    sq.update(dt, { v: 0, air: 0, airT: 0, vel: st.vel, flip: 0, crouch: 0, s: 0, pos: st.pos, fwd, up, sitOK: true, camYaw: -Math.PI / 2, ground: (x, lat, out, n) => { n?.copy(up); return out.copy(st.pos).add(V(x, 0, lat)); } }); sq.holdNut(nut); return;
+    sq.update(dt, { v: 0, air: 0, airT: 0, vel: st.vel, flip: 0, crouch: 0, s: 0, pos: st.pos, fwd, up, sitOK: true, camYaw: -Math.PI / 2, ground: (x, lat, out, n) => { n?.copy(up); return out.copy(st.pos).add(V(x, 0, lat)); } }); return;
   }
   const c = { v: st.v, air: 0, airT: 0, vel: st.vel, flip: 0, crouch: 0 }, prev = st.pos.clone();
   if (st.mode === 'air') {
@@ -137,15 +139,8 @@ function pose(dt) {
   c.pos = st.pos; c.fwd = fwd; c.up = up; c.sitOK = st.mode === 'run' && st.v < .4 && st.rest > .45 && st.h === 0;
   tmp.crossVectors(fwd, up); const dx = cam.position.x - st.pos.x, dz = cam.position.z - st.pos.z; c.camYaw = -Math.atan2(dx * tmp.x + dz * tmp.z, dx * fwd.x + dz * fwd.z);
   const near = st.br; c.collide = near.flat ? (p, r) => { p.y = Math.max(p.y, near.y(p.x) - Math.abs(p.z) * (world.theme === 4 ? .7 : 0) + r); } : (p, r) => { if (p.x < near.a - .5 || p.x > near.b + .5) return; const cy = near.y(p.x), cz = near.z(p.x), y = p.y - cy, z = p.z - cz, R = near.r(p.x) + r, l = Math.hypot(y, z); if (l < R && l > 1e-4) { p.y = cy + y / l * R; p.z = cz + z / l * R; } };
-  const steps = sq.update(dt, c); sq.holdNut(nut);
+  const steps = sq.update(dt, c);
   for (const p of steps) { if (steps.indexOf(p) === 0) sound.step(); st.br.hit(st.s, .09); if (st.v > 5) forest.spark(p, 1, { color: '#b9946a', power: .8, size: .07, glow: .7, grav: 2.5, life: .4 }); }
-}
-function acornTick(dt) {
-  const a = acornState; if (!a) { acorn.visible = false; return; } a.t += dt;
-  if (!a.got) { if (a.at) acorn.position.copy(a.at); else { surf(route.at(a.s), a.s, 0, pA, nA); acorn.position.copy(pA).addScaledVector(nA, .5 * 25 / G + .52); } acorn.visible = true; acorn.scale.setScalar(smooth(0, .16, a.t) * 1.45); acorn.rotation.set(.25, a.t * 6, .2);
-    if (sq.headPos.distanceTo(acorn.position) < .42 || st.s > a.s) { a.got = true; a.t = 0; game.addAcorn(); sound.acorn();
-      forest.spark(acorn.position, 26, { power: 3, size: .1, glow: 2.6, base: V(st.v * .7, 0, 0) }); } }
-  else { tmp.set(.32, -.02, 0).applyQuaternion(sq.bones[3].quaternion).add(sq.headPos); acorn.position.addScaledVector(st.vel, dt).lerp(tmp, 1 - Math.exp(-30 * dt)); acorn.scale.setScalar(Math.max(0, 1.2 - a.t * 8)); if (a.t > .2) acornState = null; }
 }
 function camera(dt) {
   const portrait = clamp(1.25 / cam.aspect, 1, 2.1), sp = clamp(st.v / 13), idle = camS.sit = damp(camS.sit, st.rest > 1.2 && st.v < .5 ? 1 : 0, st.rest > 1.2 ? 1.1 : 3.2, dt), e = idle * idle * (3 - 2 * idle), t = uTime.value;
@@ -166,24 +161,25 @@ function camera(dt) {
 function update(dt) {
   uTime.value += dt; if (mini.on) { mini.update(dt); typing.tick(dt); forest.update(dt, cam.position, 0); lights(mini.pos); return; } st.rest += st.v < .4 ? dt : 0; typing.tick(dt);
   const n = Math.max(1, Math.ceil(dt / .009)), h = dt / n; for (let i = 0; i < n; i++) { advance(h); for (const b of route.list) b.step(h, st.mode === 'run' && b === st.br && st.h === 0 ? st.s : null); }
-  route.ensure(st.s); pose(dt); acornTick(dt); for (const b of route.list) if (Math.abs(b.xt - st.s) < 40) b.animate(dt, st.s);
+  route.ensure(st.s); pose(dt); for (const b of route.list) if (Math.abs(b.xt - st.s) < 40) b.animate(dt, st.s);
   if (friends.goal && st.v > .05 && st.mode === 'run') friends.goal.position.copy(goalAt(friends.goal.userData.kind)); camera(dt); friends.update(dt, st, route, surf, mini.on); forest.update(dt, cam.position, st.v); lights(st.pos);
 }
 function lights(p) {
   key.position.copy(p).add(KEY); key.position.x += 1.5; key.target.position.copy(p); key.target.position.x += 1.5; rim.position.copy(p).addScaledVector(SUN, 10); rim.target.position.copy(p);
 }
-const draw = () => { composer.render(); typing.kb.draw(); };
+const draw = () => { uCam.value.copy(cam.position); composer.render(); typing.kb.draw(); };
 
 /* ---------- керування ---------- */
 $('snd').addEventListener('click', e => { sound.on = !sound.on; sound.wake(); if (!sound.on) voice.stop(); store.set('snd', +sound.on); e.currentTarget.setAttribute('aria-pressed', sound.on); e.currentTarget.blur(); });
 sound.on = store.get('snd') !== '0'; $('snd').setAttribute('aria-pressed', sound.on);
+await ready.catch(e => console.warn('текстури', e)); look(world.theme);
 resize(); update(1 / 60); draw(); document.body.classList.add('ready');
 
 // Якщо пристрій не встигає, поступово зменшуємо роздільність і густоту хутра
 let last = 0, acc = 0, cnt = 0, manual = false;
 function loop(t) {
   if (manual) return; requestAnimationFrame(loop); const raw = (t - last) / 1000; last = t; update(clamp(raw, .001, .05)); draw();
-  if (raw < .25) { acc += raw; if (++cnt === 50) { const ms = acc / cnt * 1000; acc = cnt = 0; if (ms > 23 && (pr > .8 || shells > 12)) { pr = Math.max(.75, pr * .84); shells = Math.max(11, shells - 3); sq.setShells(shells); resize(); typing.kb.fit(Math.max(1, Math.min(typing.kb.pr, pr))); } } }
+  if (raw < .25) { acc += raw; if (++cnt === 50) { const ms = acc / cnt * 1000; acc = cnt = 0; if (ms > 23 && (pr > .8 || shells > 12)) { pr = Math.max(.75, pr * .84); shells = Math.max(11, shells - 3); sq.setShells(shells); resize(); if (pr <= .8) bloom.enabled = false; typing.kb.fit(Math.max(1, Math.min(typing.kb.pr, pr))); } } }
 }
 requestAnimationFrame(t => { last = t; loop(t); });
-self.bilka = { mini, friends, world, enter, look, st, typing, game, route, cam, camS, sq, sound, voice, update, draw, stop() { manual = true; } }; // для налагодження
+self.bilka = { info: renderer.info, mini, friends, world, enter, look, st, typing, game, route, cam, camS, sq, sound, voice, update, draw, stop() { manual = true; } }; // для налагодження

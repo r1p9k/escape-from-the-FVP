@@ -34,8 +34,7 @@ export class Game {
     this.score(); if (this.store.me) { this.ready(); this.store.save(); } else this.account();
   }
   open(id) { clearTimeout(this.timer); if (id && id !== 'mini') this.quitMini(); for (const c of document.querySelectorAll('.card')) c.hidden = c.id !== id; document.body.classList.toggle('carded', !!id); this.w.card(!!id); if (id) $(id).querySelector('[data-go]')?.focus({ preventScroll: true }); }
-  score() { $('n').textContent = this.store.p.acorns; $('whoName').textContent = this.store.me?.name || 'Увійти'; }
-  addAcorn() { this.store.p.acorns++; this.score(); const s = $('score'); s.classList.remove('pop'); void s.offsetWidth; s.classList.add('pop'); }
+  score() { $('whoName').textContent = this.store.me?.name || 'Увійти'; }
 
   /* вхід */
   account() {
@@ -68,7 +67,7 @@ export class Game {
   play() { this.w.wake(); this.w.hush(); this.done = 0; this.miss = 0; this.hard = {}; this.open(null); $('bar').style.width = '0%'; document.activeElement?.blur?.(); this.deck = new Deck(this.level, this.store.p); this.typing.begin(this.deck); }
   /* мініігри: після кожного третього рівня */
   miniIntro(g) { this.typing.stop(); this.quitMini(); this.cur = g; this.mOver = false; this.open('mini'); $('mKind').textContent = 'Перепочинок'; $('mTitle').textContent = g.title; $('mText').textContent = matchMedia('(pointer: coarse)').matches ? g.how.replace(/ стрілками/, '') + ' Веди пальцем по екрану.' : g.how; $('mGo').textContent = 'Грати'; $('mSkip').hidden = false; $('mAgain').hidden = true; }
-  miniDone(n) { const p = this.store.p, got = Math.min(n, 40); p.acorns += got; this.score(); this.store.save(); document.body.classList.remove('mini'); this.mOver = true; this.open('mini'); this.w.celebrateMini?.(); $('mKind').textContent = this.cur.title; $('mTitle').textContent = n > 14 ? 'Оце спритність!' : n > 5 ? 'Чудова гра!' : 'Гарна розминка!'; $('mText').textContent = `${this.cur.res(n)}. Жолудів у скарбничку: ${got}.`; $('mGo').textContent = 'Далі'; $('mSkip').hidden = true; $('mAgain').hidden = false; }
+  miniDone(n) { document.body.classList.remove('mini'); this.mOver = true; this.open('mini'); this.w.celebrateMini?.(); $('mKind').textContent = this.cur.title; $('mTitle').textContent = n > 14 ? 'Оце спритність!' : n > 5 ? 'Чудова гра!' : 'Гарна розминка!'; $('mText').textContent = this.cur.res(n) + '.'; $('mGo').textContent = 'Далі'; $('mSkip').hidden = true; $('mAgain').hidden = false; }
   quitMini() { document.body.classList.remove('mini'); this.w.miniStop(); }
   leaveMini() { this.intro(this.then || nextLevel(this.store.p)); }
   bar() { $('bar').style.width = Math.min(100, this.done / (this.level.presses || PRESSES) * 100) + '%'; }

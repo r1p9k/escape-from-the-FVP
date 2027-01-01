@@ -2,13 +2,15 @@
 import * as THREE from 'three';
 import { clamp, lerp, damp, rng, uTime } from './common.js';
 import { Kit, G } from './kit.js';
-import { groundMesh, plants } from './land.js';
+import { groundMesh } from './land.js';
+import { plants, grove, blobs, meadow } from './flora.js';
+import { MAT } from './tex.js';
 import { makeAcorn } from './route.js';
 import { makeSnake, makeBasket, makeGoal } from './friends.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Z0 = 400, UP = V(0, 1, 0), TIME = 35;
 export const GAMES = [
   { id: 'berries', title: 'Ягідна галявина', how: 'Бігай стрілками й збирай ягоди, поки не сховалися. Золота ягода втікає верхи на жуку: за неї три очки!', res: n => `Зібрано очок: ${n}`, thing: 'ягід' },
-  { id: 'snakes', title: 'Змійки, киш!', how: 'Змійки повзуть до твого дупла по жолуді. Підбігай до них стрілками, і вони втечуть!', res: n => `Прогнано змійок: ${n}` },
+  { id: 'snakes', title: 'Змійки, киш!', how: 'Змійки повзуть до твого дупла. Підбігай до них стрілками, і вони втечуть!', res: n => `Прогнано змійок: ${n}` },
   { id: 'basket', title: 'Жолудевий дощ', how: 'Бігай ліворуч і праворуч та лови жолуді в кошик. Від шишок тікай!', res: n => `Зловлено: ${n}` }];
 const dirs = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1], KeyA: [-1, 0], KeyD: [1, 0], KeyW: [0, -1], KeyS: [0, 1] };
 const hill = (x, z) => { const q = Math.hypot(x / 1.5, z - Z0 + .5), e = clamp((q - 7.5) / 9); return e * e * 1.6 + (z > Z0 + 5 ? -.03 * (z - Z0 - 5) ** 2 : 0); };
@@ -21,9 +23,11 @@ export class Mini {
     addEventListener('pointerdown', e => { this.hold = true; aim(e); }); addEventListener('pointermove', e => { if (this.hold) aim(e); }); for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => { this.hold = false; if (this.g?.id !== 'basket') this.ptr = null; });
   }
   arena() {
-    if (this.world) return; const g = this.world = new THREE.Group(), R = rng(31), rows = [14, 11, 9, 7, 5.5, 4, 2.5, 1, 0, -1, -2.5, -4, -5.5, -7, -9, -11, -14, -18, -24, -32, -45, -65].map(z => z + Z0), bl = [], fl = [];
-    g.add(groundMesh(hill, -48, 48, 1, rows)); for (let i = 0; i < 2400; i++) { const x = R.range(-22, 22), z = Z0 + R.range(-15, 7), q = Math.hypot(x / 1.5, z - Z0); if (q < 6.5 && R() < .72) continue; const s = R.range(.16, .34) * (q > 7 ? 1.7 : .8); bl.push([x, hill(x, z) - .02, z, s, R.pick(['#7fa52c', '#95b53a', '#5f8f26', '#b3b646'])]); if (R() < .13) fl.push([x + .1, hill(x, z) - .02, z, Math.max(.3, s), R.pick(['#fff6e8', '#ffb3c8', '#b7a0ff', '#ffd75a', '#8fc7ff'])]); }
-    g.add(plants(bl, 'blade'), plants(fl, 'flower')); const k = new Kit(); for (let i = 0; i < 26; i++) { const a = i / 26 * 6.283, x = Math.cos(a) * R.range(10.6, 12.5), z = Z0 - .5 + Math.sin(a) * R.range(6.4, 7.6); if (z > Z0 + 4) continue; const y = hill(x, z); if (i % 3) { for (let j = 0; j < 7; j++) k.add(G.low, ['#3f6f22', '#56892a', '#7a9a30'][j % 3], [x + R.range(-.7, .7), y + R.range(.1, .8), z + R.range(-.4, .4)], R.range(.3, .55)); } else k.add(G.cyl, '#f3dfbd', [x, y + .25, z], [.14, .5, .14]).add(G.ball, '#c8402e', [x, y + .6, z], [.45, .28, .45]).add(G.low, '#fff4e2', [x + .15, y + .84, z + .1], .07).add(G.low, '#fff4e2', [x - .2, y + .78, z + .15], .06); } g.add(k.mesh()); g.visible = false; this.w.scene.add(g);
+    if (this.world) return; const g = this.world = new THREE.Group(), R = rng(31), rows = [14, 11, 9, 7, 5.5, 4, 2.5, 1, 0, -1, -2.5, -4, -5.5, -7, -9, -11, -14, -18, -24, -32, -45, -65].map(z => z + Z0), L = [], T = [], B = [];
+    g.add(groundMesh(hill, -48, 48, 1, rows)); for (let i = 0; i < 2100; i++) { const out = i < 1500, x = R.range(-23, 23), z = Z0 + R.range(-16, 7.5), q = Math.hypot(x / 1.5, z - Z0); if (out === q < 6.3) continue; const r = R(); let k = r < .45 ? 0 : r < .8 ? 1 : r < .9 ? 2 : 3; if (R() < (out ? .1 : .16)) k = R.pick([5, 8, 9, 5]); if (!out && k > 1 && k < 5) k = 0; L.push([x, hill(x, z) - .02, z, out ? R.range(.6, 1.25) : R.range(.3, .5), k, '#ffffff']); } g.add(plants(L));
+    for (let i = 0; i < 46; i++) { const a = Math.PI + (i + R()) / 46 * Math.PI, q = R.range(1, 1.5), x = Math.cos(a) * 13.5 * q, z = Z0 - 1.5 + Math.sin(a) * 8.3 * q, s = R.range(1.6, 2.9); T.push([x, hill(x, z) - .1, z, s, 7 + i % 4, R() * .6, i % 2]); B.push([x, z + .3, s * .6, s * .35, .6]); }
+    for (let i = 0; i < 52; i++) { const z = Z0 - R.range(13, 40), x = (i * .618 % 1 - .5) * 88, s = R.range(8, 14); T.push([x, hill(x, z) - .3, z, s, i % 4, R() * .8, R() < .5]); B.push([x, z + .3, s * .36, s * .17, .6]); } g.add(blobs(B, hill, 400), grove(T, 400));
+    const k = new Kit(); for (let i = 0; i < 12; i++) { const a = Math.PI + (i + .5) / 12 * Math.PI, x = Math.cos(a) * 11.6, z = Z0 - .6 + Math.sin(a) * 6.6, y = hill(x, z), s = R.range(.8, 1.3); k.mat(MAT.plaster, .8).add(G.pot, '#f0e2c8', [x, y - .03, z], [.19 * s, .55 * s, .19 * s]).add(G.cap, '#b8281a', [x, y + .46 * s, z], [.5 * s, .55 * s, .5 * s]); for (let j = 0; j < 7; j++) { const b = j * .9, e = j % 2 ? .2 : .34; k.mat().add(G.low, '#fff4e2', [x + Math.cos(b) * e * s, y + (j % 2 ? .83 : .72) * s, z + Math.sin(b) * e * s], [.06 * s, .03 * s, .06 * s]); } } g.add(k.mesh()); g.visible = false; this.w.scene.add(g);
   }
   berry(gold) { const g = new THREE.Group(), k = new Kit(); if (gold) { k.add(G.ball, '#3a2a6a', [0, .12, 0], [.26, .15, .19]).add(G.ball, '#1c1434', [.24, .11, 0], [.1, .09, .1]); for (const s of [-1, 1]) for (const x of [-.14, 0, .14]) k.add(G.cyl, '#1c1434', [x, .05, s * .2], [.015, .14, .015], [s * .9, 0, 0]); k.add(G.ball, '#ffc62e', [-.02, .42, 0], .2, [0, 0, 0], .9).add(G.low, '#5d9a2c', [-.02, .62, 0], [.13, .03, .13]); } else { for (let i = 0; i < 5; i++) k.add(G.low, i % 2 ? '#4f8a26' : '#6aa52e', [Math.cos(i * 1.256) * .2, .07, Math.sin(i * 1.256) * .2], [.2, .03, .1], [0, -i * 1.256, 0]); for (const [x, y, z] of [[0, .28, .05], [.13, .2, .12], [-.14, .2, .08]]) k.add(G.ball, '#e02f48', [x, y, z], [.115, .135, .115], [0, 0, 0], .25).add(G.low, '#5d9a2c', [x, y + .12, z], [.07, .02, .07]); } g.add(k.mesh(.35)); return g; }
   cone() { const k = new Kit(); for (let i = 0; i < 6; i++) k.add(G.cone, i % 2 ? '#7a5234' : '#5c3c26', [0, .22 - i * .09, 0], [.1 + Math.sin((i + 1) / 7 * 3.1) * .13, .16, .1 + Math.sin((i + 1) / 7 * 3.1) * .13]); return k.mesh(); }
