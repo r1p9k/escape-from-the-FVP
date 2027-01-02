@@ -1,4 +1,5 @@
 // Тло місцевостей: село, місто, хмари, святкова галявина. Кожне — один виклик малювання.
+import { layers } from './layers.js';
 import * as THREE from 'three';
 import { rng, uTime, NOISE, SKY } from './common.js';
 import { uTheme } from './themes.js';
@@ -14,7 +15,7 @@ function woods(seed, { rows, kinds, hue, bush = 26, free = () => true }) {
   for (let i = 0; i < bush; i++) { const z = -R.range(5.5, 13), x = (i + R() * .8) * W / bush; if (!free(x, z)) continue; for (let j = 0; j < 3; j++) { const s = R.range(1.3, 2.6), X = x + (j - 1) * 1.1 + R() * .5; T.push([X, Y(X, z) - .1, z - j * .2, s, 7 + Math.floor(R() * 4), R.range(...hue) * .8, R() < .5]); } B.push([x, z + .3, 2.5, .9, .6]); }
   return [grove(T, W), blobs(B, Y, W)];
 }
-function meadowland() { return woods(3, { rows: [[9, 15, 13, 6.5, 9], [17, 28, 26, 8, 12], [30, 48, 44, 10, 15], [50, 74, 54, 13, 19]], kinds: [0, 1, 2, 3, 0, 1], hue: [.05, .8] }); }
+function meadowland() { return [...layers('day'), ...woods(3, { rows: [[9, 15, 9, 6.5, 9]], kinds: [0, 1, 2, 3, 0, 1], hue: [.05, .8] })]; }
 function village() {
   const k = new Kit(), R = rng(8), shade = [], put = [];
   const window = (X, y, z, s, tr) => { k.mat(MAT.wood, 1.6).add(G.box, '#efe8da', [X, y, z], [.80 * s, .88 * s, .12]); k.mat().add(G.box, '#ffc568', [X, y, z + .035], [.62 * s, .70 * s, .08], [0, 0, 0], .8); k.mat(MAT.wood, 2).add(G.box, '#efe8da', [X, y, z + .08], [.05 * s, .7 * s, .05]).add(G.box, '#efe8da', [X, y + .1 * s, z + .08], [.62 * s, .045 * s, .05]).add(G.box, '#efe8da', [X, y - .47 * s, z + .1], [.96 * s, .07 * s, .26]);
@@ -52,10 +53,10 @@ function city() {
 function party() { // стовпчики з гірляндами, прапорці, столи з частуванням
   const k = new Kit(), shade = [], cols = ['#ffd15a', '#ff8a5c', '#8fe0c8', '#ff9fc0', '#a9c4ff'], n = 20, D = W / n;
   for (let i = 0; i < n; i++) { const x = i * D, z = -2.7, x2 = x + D, y = landH(x, z), y2 = landH(x2, z); k.cx = x + D / 2; k.mat(MAT.bark, 1).add(G.cyl, '#8a6a4a', [x, y + 1.35, z], [.07, 2.9, .07]); k.mat(); k.add(G.ball, '#ffd15a', [x, y + 2.9, z], .15, [0, 0, 0], 1.5);
-    for (let j = 1; j < 16; j++) { const u = j / 16, X = x + D * u, Yy = (y + 2.8) * (1 - u) + (y2 + 2.8) * u - Math.sin(u * Math.PI) * .8; if (j % 2) k.add(G.ball, cols[(i + j >> 1) % 5], [X, Yy - .07, z], [.11, .14, .11], [0, 0, 0], 1.5); else k.add(G.cone, cols[(i * 3 + j) % 5], [X, Yy - .18, z], [.15, .34, .02], [Math.PI, 0, 0], .15); k.add(G.cyl, '#3a2c22', [X, Yy + .06, z], [.012, D / 16 + .05, .012], [0, 0, Math.PI / 2]); }
+    for (let j = 1; j < 16; j++) { const u = j / 16, X = x + D * u, Yy = (y + 2.8) * (1 - u) + (y2 + 2.8) * u - Math.sin(u * Math.PI) * .8; if (j % 2) k.add(G.ball, cols[(i + j >> 1) % 5], [X, Yy - .07, z], [.11, .14, .11], [0, 0, 0], 1.5); else k.add(G.cone, cols[(i * 3 + j) % 5], [X, Yy - .18, z], [.15, .34, .02], [Math.PI, 0, 0], .15); k.add(G.cyl, '#3a2c22', [X, Yy + .06, z], [.012, D / 16 * 1.12, .012], [0, 0, Math.PI / 2 + Math.atan(((y2 - y) - Math.cos(u * Math.PI) * Math.PI * .8) / D)]); }
     if (i % 4 === 1) { const X = x + D / 2, Z = -4.2, Yy = landH(X, Z); k.mat(MAT.wood, 1.6).add(G.cyl, '#b07a46', [X, Yy + .6, Z], [1.3, .1, .8]); k.mat(MAT.bark, 1).add(G.cyl, '#8a6a4a', [X, Yy + .3, Z], [.28, .6, .28]); k.mat(); shade.push([X, Z, 1.9, 1.2, .8]); k.add(G.ball, '#d8402f', [X - .5, Yy + .8, Z], .16); k.add(G.ball, '#e8a51e', [X - .2, Yy + .8, Z + .2], .15); k.add(G.cyl, '#f4e3c0', [X + .45, Yy + .85, Z], [.28, .34, .28]); k.add(G.ball, '#c42a4a', [X + .45, Yy + 1.08, Z], .09); }
     if (i % 3 === 0) { const X = x + 3, Z = -6.5 - i % 5, Yy = landH(X, Z); const C = i % 2 ? '#b8331f' : '#c9741c'; k.ao = (a, q) => 1 - .7 * cl(Yy + .9, Yy + 1.5, q); k.mat(MAT.plaster, 1.6).add(G.pot, '#efe0c6', [X, Yy - .05, Z], [.62, 1.35, .62]); k.ao = null; k.mat(MAT.plaster, 1.1).add(G.cap, C, [X, Yy + 1.35, Z], [1.4, 1.35, 1.4]); k.mat(MAT.dark, 1).add(G.box, '#8a5a34', [X - .02, Yy + .42, Z + .55], [.42, .78, .1]); k.mat().add(G.ball, '#ffc568', [X + .36, Yy + .8, Z + .46], [.13, .15, .05], [0, .6, 0], 1); shade.push([X, Z, 2, 1.5, .8]); for (let q = 0; q < 6; q++) { const a = q * 1.1, e = q % 2 ? .62 : .95; k.add(G.ball, '#fff4e2', [X + Math.cos(a) * e, Yy + 1.35 + (q % 2 ? .78 : .52), Z + Math.sin(a) * e], [.17, .07, .17], [Math.sin(a) * .6, 0, -Math.cos(a) * .6]); } } }
-  return [k.backdrop(W), blobs(shade, Y, W), ...woods(29, { rows: [[9, 14, 14, 6, 8], [16, 26, 30, 8, 11], [28, 50, 54, 10, 16]], kinds: [0, 1, 2, 3], hue: [0, .35], bush: 30 })];
+  return [k.backdrop(W), blobs(shade, Y, W), ...layers('night'), ...woods(29, { rows: [[10, 15, 7, 6, 8]], kinds: [0, 1, 2, 3], hue: [0, .08], bush: 30 })];
 }
 function clouds() {
   const R = rng(4), p = [], g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(2, 2); g.index = q.index; g.attributes.position = q.attributes.position;
@@ -69,12 +70,8 @@ function clouds() {
         vec3 c=mix(vec3(.34,.40,.64),vec3(.98,.84,.76),l); c+=vec3(.9,.45,.25)*pow(max(dot(normalize(vRel),SUN),0.),6.)*.35; gl_FragColor=vec4(mix(c,applyFog(c,vRel),.55),a*.95); }` }));
   m.frustumCulled = false; m.renderOrder = 2; return [m];
 }
-function deepwood() { // глибина лісу: великі крони одна за одною, аж у сутінки
-  const R = rng(77), T = []; for (const [z0, z1, n, s] of [[18, 25, 14, 29], [27, 40, 24, 34], [42, 60, 32, 42]]) for (let i = 0; i < n; i++) { const z = -R.range(z0, z1), q = s * R.range(.8, 1.2); T.push([(i + R() * .9) * W / n, 6 - q * .68 + R.range(-2.5, 1.5), z, q, R.pick([0, 1, 2, 3]), R() < .35 ? R.range(.45, .95) : R.range(0, .3), R() < .5]); } for (let i = 0; i < 40; i++) T.push([(i + R()) * W / 40, -17 - R() * 3, -R.range(14, 34), R.range(12, 17), R.pick([0, 1, 3]), R() * .5, R() < .5]); return [grove(T, W)];
-}
-function firs() { // ялини зимового лісу: ростуть із долини, тож видно самі верхівки
-  const R = rng(51), T = []; for (const [z0, z1, n, s] of [[11, 16, 11, 27], [18, 30, 30, 32], [32, 56, 56, 42]]) for (let i = 0; i < n; i++) T.push([(i + R() * .9) * W / n, -R.range(15, 19) - (z0 > 30 ? 6 : 0), -R.range(z0, z1), s * R.range(.8, 1.2), R() < .5 ? 4 : R() < .75 ? 5 : 6, 0, R() < .5]); return [grove(T, W)];
-}
+const deepwood = () => layers('forest');
+const firs = () => layers('winter');
 export class Scenery { // тло будується, коли знадобиться вперше
   constructor(scene) { this.scene = scene; this.made = {}; }
   show(t) { const F = { 1: meadowland, 2: village, 0: deepwood, 3: clouds, 4: city, 5: party, 6: firs }[t]; for (const k in this.made) this.made[k].visible = +k === t; if (F && !this.made[t]) { const g = this.made[t] = new THREE.Group(); g.add(...F()); this.scene.add(g); } }

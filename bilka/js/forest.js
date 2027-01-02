@@ -50,8 +50,8 @@ export class Forest {
     this.moteU = { uTime, uH: { value: 800 } };
     const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.moteU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `uniform float uTime,uH; varying float vA; void main(){ vec3 o=vec3(15.,6.,15.); vec3 q=position+vec3(sin(uTime*.4+position.y*3.)*.6-uTime*.25,sin(uTime*.3+position.x)*.5+uTime*.08,sin(uTime*.35+position.z)*.5);
-        vec3 c=cameraPosition; vec3 w=vec3(mod(q.x-c.x,30.)-15.+c.x,mod(q.y-c.y,12.)-6.+c.y,c.z-1.5-mod(q.z,16.)); vec4 v=viewMatrix*vec4(w,1.); vA=(.35+.65*pow(.5+.5*sin(uTime*1.7+position.x*9.),3.))*smoothstep(1.,3.,-v.z); gl_PointSize=uH*.045/-v.z*(.5+fract(position.x*7.)); gl_Position=projectionMatrix*v; }`,
-      fragmentShader: 'varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,0.,d); gl_FragColor=vec4(vec3(1.,.82,.36)*a*a*vA*1.25,1.); }' }));
+        vec3 c=cameraPosition; vec3 w=vec3(mod(q.x-c.x,30.)-15.+c.x,mod(q.y-c.y,12.)-6.+c.y,c.z-1.5-mod(q.z,16.)); vec4 v=viewMatrix*vec4(w,1.); vA=(.35+.65*pow(.5+.5*sin(uTime*1.7+position.x*9.),3.))*smoothstep(1.,3.,-v.z); gl_PointSize=uH*(fract(position.x*3.)>.8?.10:.045)/-v.z*(.5+fract(position.x*7.)); gl_Position=projectionMatrix*v; }`,
+      fragmentShader: 'varying float vA; void main(){ float d=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,0.,d); gl_FragColor=vec4(vec3(1.,.80,.30)*(a*a*1.3+pow(a,9.)*3.)*vA,1.); }' }));
     m.frustumCulled = false; m.renderOrder = 11; this.scene.add(m);
   }
   snowfall() {

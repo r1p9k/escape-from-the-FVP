@@ -17,3 +17,4 @@
 `tex/` — атласи з відсканованих матеріалів і рослин [Poly Haven](https://polyhaven.com) (ліцензія CC0): `mat` (16 матеріалів), `trees`, `tufts`, `plants`, до кожного карта нормалей `-n`.
 Дерева й рослини: island_tree_01, island_tree_02, jacaranda_tree, fir_tree_01, grass_medium_01, fern_02, dandelion_01, periwinkle_plant, flower_gazania, nettle_plant, shrub_02, weed_plant_02.
 Код: `js/tex.js` (завантаження), `js/flora.js` (трави, дерева), `js/kit.js` (будівлі й речі), `js/soft.js` (звірята з хутром).
+Глибина лісу (`forest-*`, `winter-*`): шість безшовних смуг, прорахованих у Blender Cycles; скрипти в `tex-src/`, показ у `js/layers.js`.

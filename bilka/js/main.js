@@ -14,6 +14,7 @@ import { Sound } from './sound.js';
 import { Voice } from './voice.js';
 import { LIGHT, uTheme, uDim } from './themes.js';
 import { uOff } from './trees.js';
+import { layers, preload } from './layers.js';
 import { Scenery } from './scenery.js';
 import { Friends } from './friends.js';
 import { Mini } from './mini.js';
@@ -47,7 +48,7 @@ const st = { s: first.xt + 1.6, v: 0, goal: first.xt + 1.6, br: first, mode: 'ru
 const OFF = [[0, 0, 0], [0, 0, -13], [0, 0, -27], [0, -21, -4], [0, 0, 0], [0, 0, -7], [0, 0, 0]]; // куди відсунуто ліс
 function look(t, off = OFF[t]) {
   const L = LIGHT[t]; uTheme.value = scene.fog.density = t; uDim.value.set(...L.dim); uOff.value.set(...off); hemi.color.set(L.h[0]); hemi.groundColor.set(L.h[1]); hemi.intensity = L.h[2] * .55; env(t); { const f = t === 2 || t === 4 || t === 5, c = key.shadow.camera; Object.assign(c, f ? { left: -20, right: 20, top: 15, bottom: -12, far: 46 } : { left: -12, right: 12, top: 10, bottom: -9, far: 30 }); c.updateProjectionMatrix(); key.shadow.normalBias = f ? .04 : .022; } key.color.set(L.k[0]); key.intensity = L.k[1]; rim.color.set(L.r[0]); rim.intensity = L.r[1]; renderer.toneMappingExposure = L.exp;
-  forest.trees.forEach(m => { m.visible = t === 0 || t === 6; }); forest.beams.visible = t === 0 || t === 6; forest.snow.visible = t === 6; forest.fall = t < 3; scenery.show(t);
+  forest.trees.forEach(m => { m.visible = false; }); forest.beams.visible = false; forest.snow.visible = t === 6; forest.fall = t < 3; scenery.show(t);
 }
 const pm = new THREE.PMREMGenerator(renderer), envs = {}; scene.environmentIntensity = .6;
 function env(t) { if (!envs[t]) { const s = new THREE.Scene(); s.add(forest.dome); envs[t] = pm.fromScene(s, .02, .1, 900).texture; scene.add(forest.dome); } scene.environment = envs[t]; } // кольори неба підсвічують усе довкола
@@ -71,7 +72,7 @@ const game = new Game({
   miss() { sound.bad(); sq.oops(); },
   enter, voice,
 goal(kind) { st.wantHop = 0; friends.showGoal(kind, goalAt(kind)); friends.goal.userData.kind = kind; },
-  mini(id) { world.mini = true; veil(); friends.hideGoal(); friends.set([], false); look(1, [0, 0, 400 - 9]); scenery.show(0); sq.S.started = false; sq.feet.forEach(f => { f.px = null; }); mini.start(id); },
+  mini(id) { world.mini = true; veil(); friends.hideGoal(); friends.set([], false); look(1, [0, 0, 400 - 9]); scenery.show(-1); sq.S.started = false; sq.feet.forEach(f => { f.px = null; }); mini.start(id); },
   miniStop() { if (!world.mini) return; world.mini = false; mini.stop(); veil(); look(world.theme); friends.set(world.friends, world.theme === 3); sq.S.started = false; sq.feet.forEach(f => { f.px = null; }); camS.init = false; },
   celebrate() { sound.acorn(); sq.perk(); sq.act.k = 'look'; sq.act.t = 9; for (let i = 0; i < 3; i++) forest.burst(st.pos.clone().add(V(i - 1, 1.6, -.4)), 12, 1.6); forest.spark(st.pos.clone().add(V(0, .9, 0)), 60, { power: 4.5, size: .1, glow: 2.4, life: 1.3 }); },
 }), typing = game.typing;
@@ -172,7 +173,7 @@ const draw = () => { uCam.value.copy(cam.position); composer.render(); typing.kb
 /* ---------- керування ---------- */
 $('snd').addEventListener('click', e => { sound.on = !sound.on; sound.wake(); if (!sound.on) voice.stop(); store.set('snd', +sound.on); e.currentTarget.setAttribute('aria-pressed', sound.on); e.currentTarget.blur(); });
 sound.on = store.get('snd') !== '0'; $('snd').setAttribute('aria-pressed', sound.on);
-await ready.catch(e => console.warn('текстури', e)); look(world.theme);
+await ready.catch(e => console.warn('текстури', e)); look(world.theme); await Promise.all(layers.wait || []).catch(e => console.warn('тло', e)); setTimeout(() => preload('winter'), 9000);
 resize(); update(1 / 60); draw(); document.body.classList.add('ready');
 
 // Якщо пристрій не встигає, поступово зменшуємо роздільність і густоту хутра
