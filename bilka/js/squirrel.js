@@ -1,7 +1,7 @@
-// Білка. Форма: набір м'яких об'ємів зливається (SDF) в один меш і чіпляється до кісток.
-// Хутро: десятки оболонок поверх меша. Рух: IK для лап, пружинний ланцюг для хвоста.
+// Білка. Форма: готовий меш на кістках. Хутро: коротке підшерстя (оболонки) й тисячі справжніх пасом.
+// Рух: IK для лап, пружинний ланцюг для хвоста.
 import * as THREE from 'three';
-import { clamp, lerp, smooth, damp, uTime } from './common.js';
+import { clamp, lerp, smooth, damp, rng, uTime } from './common.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion();
 const PEL = 0, SPI = 1, CHE = 2, HEAD = 3, EAR = 4, FORE = 6, HIND = 12, TAIL = 18, NT = 9;
@@ -18,78 +18,27 @@ SIDE.forEach((s, k) => { bind[EAR + k] = J.ear(s)[0]; for (let i = 0; i < 3; i++
 for (let i = 0; i < NT; i++) bind[TAIL + i] = V(-.42 - SEG * i, .33, 0);
 
 /* ---------- форма ---------- */
-function prims() {
-  const P = [], cap = (b, A, B, ra, rb) => P.push({ b, A, B, ra, rb, d: V().subVectors(B, A), l2: A.distanceToSquared(B) }), ell = (b, c, r) => P.push({ b, c, r });
-  ell(PEL, V(-.27, .29, 0), V(.21, .185, .16)); ell(SPI, V(-.08, .32, 0), V(.2, .16, .14)); ell(CHE, V(.12, .315, 0), V(.165, .15, .125));
-  cap(CHE, V(.16, .37, 0), V(.25, .44, 0), .115, .11); cap(HEAD, V(.29, .46, 0), V(.38, .53, 0), .108, .118);
-  ell(HEAD, V(.425, .56, 0), V(.182, .168, .168)); cap(HEAD, V(.50, .515, 0), V(.602, .492, 0), .088, .052);
-  SIDE.forEach((s, k) => {
-    ell(HEAD, V(.475, .498, s * .082), V(.088, .074, .072)); ell(HEAD, V(.598, .478, s * .022), V(.036, .032, .032));
-    cap(EAR + k, ...J.ear(s), .052, .014);
-    const f = J.fore(s), h = J.hind(s), a = FORE + k * 3, b = HIND + k * 3;
-    cap(a, f[0], f[1], .062, .042); cap(a + 1, f[1], f[2], .038, .026); cap(a + 2, f[2], f[3], .028, .025);
-    cap(b, h[0], h[1], .125, .072); cap(b + 1, h[1], h[2], .056, .032); cap(b + 2, h[2], h[3], .032, .028);
-  });
-  const tr = [.045, .06, .078, .09, .096, .096, .09, .078, .055, .02];
-  for (let i = 0; i < NT; i++) cap(TAIL + i, bind[TAIL + i], V(-.42 - SEG * (i + 1), .33, 0), tr[i], tr[i + 1]);
-  return P;
-}
-function dist(q, x, y, z) {
-  if (q.c) { const X = x - q.c.x, Y = y - q.c.y, Z = z - q.c.z, r = q.r, k0 = Math.hypot(X / r.x, Y / r.y, Z / r.z), k1 = Math.hypot(X / (r.x * r.x), Y / (r.y * r.y), Z / (r.z * r.z)); return k1 < 1e-6 ? -r.z : k0 * (k0 - 1) / k1; }
-  const X = x - q.A.x, Y = y - q.A.y, Z = z - q.A.z, t = clamp((X * q.d.x + Y * q.d.y + Z * q.d.z) / q.l2);
-  return Math.hypot(X - q.d.x * t, Y - q.d.y * t, Z - q.d.z * t) - lerp(q.ra, q.rb, t);
-}
-const LEN = []; LEN[PEL] = .05; LEN[SPI] = .046; LEN[CHE] = .044; LEN[HEAD] = .024; LEN[4] = LEN[5] = .022;
-for (const b of [FORE, HIND]) for (const k of [0, 3]) { LEN[b + k] = b === HIND ? .042 : .026; LEN[b + k + 1] = .013; LEN[b + k + 2] = .007; }
-for (let i = 0; i < NT; i++) LEN[TAIL + i] = [.07, .11, .135, .15, .155, .155, .15, .14, .13][i];
-const EYE = [V(.525, .588, -.125), V(.525, .588, .125)];
-
+// Тіло виліплено й затінено наперед (tex-src/squirrel.py): у кожної точки є колір, затінення, довжина й напрям шерсті, ваги кісток.
+const EYE = [V(.533, .606, -.119), V(.533, .606, .119)];
+const buf = await fetch('tex/squirrel.bin').then(r => { if (!r.ok) throw new Error('squirrel.bin'); return r.arrayBuffer(); });
 function buildGeometry() {
-  const P = prims(), K = .042, h = .0165, lo = [-1.63, -.03, -.33], n = [142, 54, 41], N = n[0] * n[1] * n[2];
-  const f = (x, y, z) => { let d = 9; for (const q of P) { const e = dist(q, x, y, z); if (e > d + K) continue; const k = Math.max(K - Math.abs(d - e), 0) / K; d = Math.min(d, e) - k * k * K * .25; } return d; };
-  const F = new Float32Array(N), at = (i, j, k) => i + n[0] * (j + n[1] * k);
-  for (let k = 0; k < n[2]; k++) for (let j = 0; j < n[1]; j++) for (let i = 0; i < n[0]; i++) F[at(i, j, k)] = f(lo[0] + i * h, lo[1] + j * h, lo[2] + k * h);
-  // surface nets
-  const id = new Int32Array(N).fill(-1), pos = [], idx = [];
-  for (let k = 0; k < n[2] - 1; k++) for (let j = 0; j < n[1] - 1; j++) for (let i = 0; i < n[0] - 1; i++) {
-    let c = 0, x = 0, y = 0, z = 0; const g = o => F[at(i + (o & 1), j + (o >> 1 & 1), k + (o >> 2 & 1))];
-    for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) if (!(a & b)) { const u = g(a), v = g(a | b); if (u < 0 !== v < 0) { const t = u / (u - v); c++; x += (a & 1) + (b === 1 ? t : 0); y += (a >> 1 & 1) + (b === 2 ? t : 0); z += (a >> 2 & 1) + (b === 4 ? t : 0); } }
-    if (c) { id[at(i, j, k)] = pos.length / 3; pos.push(lo[0] + (i + x / c) * h, lo[1] + (j + y / c) * h, lo[2] + (k + z / c) * h); }
-  }
-  const quad = (a, b, c, d, flip) => flip ? idx.push(a, c, b, a, d, c) : idx.push(a, b, c, a, c, d);
-  for (let k = 1; k < n[2] - 1; k++) for (let j = 1; j < n[1] - 1; j++) for (let i = 1; i < n[0] - 1; i++) {
-    const s = F[at(i, j, k)] < 0;
-    if (s !== F[at(i + 1, j, k)] < 0) quad(id[at(i, j - 1, k - 1)], id[at(i, j, k - 1)], id[at(i, j, k)], id[at(i, j - 1, k)], !s);
-    if (s !== F[at(i, j + 1, k)] < 0) quad(id[at(i - 1, j, k - 1)], id[at(i - 1, j, k)], id[at(i, j, k)], id[at(i, j, k - 1)], !s);
-    if (s !== F[at(i, j, k + 1)] < 0) quad(id[at(i - 1, j - 1, k)], id[at(i, j - 1, k)], id[at(i, j, k)], id[at(i - 1, j, k)], !s);
-  }
-  const vn = pos.length / 3, nor = [], col = [], si = [], sw = [], len = [], c = new THREE.Color();
-  const rust = new THREE.Color('#d2591f'), dark = new THREE.Color('#8f3512'), cream = new THREE.Color('#fff4e2'), glow = new THREE.Color('#f08a35'), paw = new THREE.Color('#6e2b12'), blush = new THREE.Color('#f2946a'), inner = new THREE.Color('#e9a184'), e = .006;
-  for (let v = 0; v < vn; v++) {
-    const x = pos[v * 3], y = pos[v * 3 + 1], z = pos[v * 3 + 2], g = V(f(x + e, y, z) - f(x - e, y, z), f(x, y + e, z) - f(x, y - e, z), f(x, y, z + e) - f(x, y, z - e)).normalize(); nor.push(g.x, g.y, g.z);
-    const best = new Map(); for (const q of P) { const d = Math.max(dist(q, x, y, z), 0); if (d < (best.get(q.b) ?? 9)) best.set(q.b, d); }
-    // тулуб — одна група з м'яким переходом між кістками вздовж спини; кінцівки не тягнуть його за собою
-    const key = d => Math.pow(d + .02, -3.2), trunk = [...best].filter(([b]) => b <= CHE).map(([b, d]) => [b, Math.pow(d + .06, -2.6)]), td = Math.min(...trunk.map(([b]) => best.get(b))), tk = key(td) * 1.6, ts = trunk.reduce((a, q) => a + q[1], 0);
-    const w = [...trunk.map(([b, k]) => [b, k / ts * tk]), ...[...best].filter(([b]) => b > CHE).map(([b, d]) => [b, key(d) * (b >= FORE && b < TAIL && b % 3 ? smooth(.008, .035, td) + 1e-4 : 1)])].sort((a, b) => b[1] - a[1]).slice(0, 4), sum = w.reduce((a, b) => a + b[1], 0); let L = 0;
-    for (const [b, k] of w) { si.push(b); sw.push(k / sum); L += LEN[b] * k / sum; }
-    const B = w[0][0];
-    c.copy(rust).lerp(dark, smooth(.35, .95, g.y) * .55);
-    const inside = B >= FORE && B < TAIL ? smooth(.1, .6, -g.z * Math.sign(z)) : 1;
-    if (B <= CHE || (B >= FORE && B < TAIL && B % 3 === 0)) c.lerp(cream, Math.max(smooth(-.30, -.52, g.y) * inside, B === CHE ? smooth(.30, .55, g.x) * smooth(.47, .40, y) : 0));
-    if (B === HEAD) {
-      const ed = Math.min(...EYE.map(q => Math.hypot(x - q.x, y - q.y, z - q.z)));
-      c.lerp(cream, Math.max(smooth(.522, .492, y + Math.abs(z) * .12) * smooth(.36, .42, x), smooth(-.2, -.5, g.y))); // щічки й підборіддя
-      c.lerp(dark, .35 * smooth(.05, .0, Math.abs(z)) * smooth(.60, .68, y)); // темніша смужка на маківці
-      c.lerp(blush, .5 * smooth(.075, .02, Math.hypot(x - .492, y - .512, Math.abs(z) - .15))); c.lerp(cream, smooth(.082, .066, ed) * .85);
-      L = Math.max(.0075, L * (smooth(.63, .48, x) * .8 + .2)); L = Math.min(L, lerp(.006, .03, smooth(.052, .11, ed)));
-    }
-    if (B === 4 || B === 5) { const t = smooth(.70, .82, y), front = smooth(.1, .6, g.x); L = lerp(.016, .105, t * t) * (1 - front * .6 * (1 - t)); c.lerp(dark, .25 + t * .6); c.lerp(inner, front * (1 - t) * .85); }
-    if (B >= TAIL) { c.copy(dark).lerp(glow, .22 + .62 * (B - TAIL) / NT + Math.abs(g.z) * .16); if (B > TAIL + 6) c.lerp(cream, .11 * (B - TAIL - 6)); }
-    if (B >= FORE && B < TAIL && B % 3) c.lerp(paw, B % 3 === 2 ? .85 : .4 * smooth(.16, .06, y));
-    col.push(c.r, c.g, c.b); len.push(L);
-  }
-  const G = new THREE.BufferGeometry(), a = (k, d, s) => G.setAttribute(k, new THREE.Float32BufferAttribute(d, s));
-  a('position', pos, 3); a('normal', nor, 3); a('color', col, 3); a('skinWeight', sw, 4); a('aLen', len, 1); G.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4)); G.setIndex(idx); return G;
+  const [n, m] = new Uint32Array(buf, 0, 2); let o = 8; const take = (T, c, k = 1) => { const a = new T(buf, o, n * c); o += n * c * T.BYTES_PER_ELEMENT * k; return a; };
+  const p = take(Int16Array, 4), nr = take(Int8Array, 4), cb = take(Int8Array, 4), c = take(Uint8Array, 4), si = take(Uint8Array, 4), w = take(Uint8Array, 4), l = new Uint16Array(buf, o, n); o += Math.ceil(n / 2) * 4; const idx = new Uint16Array(buf, o, m);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), comb = new Float32Array(n * 3), col = new Float32Array(n * 3), len = new Float32Array(n), ao = new Float32Array(n), C = new THREE.Color();
+  for (let v = 0; v < n; v++) { for (let a = 0; a < 3; a++) { pos[v * 3 + a] = p[v * 4 + a] / 16000; nor[v * 3 + a] = nr[v * 4 + a] / 127; comb[v * 3 + a] = cb[v * 4 + a] / 127; } const k = ao[v] = .30 + .70 * Math.pow(c[v * 4 + 3] / 255, 1.3); C.setRGB(c[v * 4] / 255, c[v * 4 + 1] / 255, c[v * 4 + 2] / 255, THREE.SRGBColorSpace).multiplyScalar(k); col.set([C.r, C.g, C.b], v * 3); len[v] = l[v] / 200000; }
+  const G = new THREE.BufferGeometry(), a = (k, d, s, norm) => G.setAttribute(k, new THREE.BufferAttribute(d, s, norm)); a('position', pos, 3); a('normal', nor, 3); a('aComb', comb, 3); a('color', col, 3); a('aLen', len, 1); a('skinIndex', new Uint16Array(si), 4); a('skinWeight', w, 4, true); G.setIndex(new THREE.BufferAttribute(idx, 1));
+  let f = 0; while (f < m && len[idx[f]] > .002) f += 3; G.userData.fur = f; return G; // далі йдуть голі лапки
+}
+// Пасма: кожне росте з точки шкіри, лягає за напрямом шерсті й завжди повернуте до камери ребром
+function buildLocks(G, body, tail) {
+  const R = rng(5), P = G.attributes.position.array, N = G.attributes.normal.array, K = G.attributes.aComb.array, C = G.attributes.color.array, L = G.attributes.aLen.array, SI = G.attributes.skinIndex.array, W = G.attributes.skinWeight.array, I = G.index.array, tri = [[], []], sum = [0, 0], A = V(), B = V(), D = V();
+  for (let t = 0; t < G.userData.fur; t += 3) { const [a, b, c] = [I[t] * 3, I[t + 1] * 3, I[t + 2] * 3]; A.fromArray(P, a); B.fromArray(P, b).sub(A); D.fromArray(P, c).sub(A); const len = L[I[t]]; if (len < .010) continue; const g = SI[I[t] * 4] >= TAIL ? 1 : 0, ar = B.cross(D).length() * (g ? 1 : SI[I[t] * 4] === HEAD ? 2.1 : SI[I[t] * 4] === EAR || SI[I[t] * 4] === EAR + 1 ? 3.2 : 1); sum[g] += ar; tri[g].push([t, sum[g]]); }
+  const n = body + tail, iP = new Float32Array(n * 3), iN = new Float32Array(n * 3), iD = new Float32Array(n * 3), iC = new Float32Array(n * 3), iL = new Float32Array(n * 4), iI = new Uint16Array(n * 4), iW = new Uint8Array(n * 4);
+  for (let q = 0; q < n; q++) { const g = q * .618034 % 1 < body / n ? 0 : 1, T = tri[g], r = R() * sum[g]; let lo = 0, hi = T.length - 1; while (lo < hi) { const m = lo + hi >> 1; if (T[m][1] < r) lo = m + 1; else hi = m; } const t = T[lo][0]; let u = R(), v = R(); if (u + v > 1) { u = 1 - u; v = 1 - v; } const k = [1 - u - v, u, v], ids = [I[t], I[t + 1], I[t + 2]], big = ids[k.indexOf(Math.max(...k))];
+    let len = 0; for (let c = 0; c < 3; c++) { const i = ids[c], f = k[c]; len += L[i] * f; for (let a = 0; a < 3; a++) { iP[q * 3 + a] += P[i * 3 + a] * f; iN[q * 3 + a] += N[i * 3 + a] * f; iD[q * 3 + a] += K[i * 3 + a] * f; iC[q * 3 + a] += C[i * 3 + a] * f; } } const j = g ? .34 : .24; for (let a = 0; a < 3; a++) iD[q * 3 + a] += (R() - .5) * j;
+    iL.set([len * R.range(.85, g ? 1.45 : 1.55), Math.min(g ? .0088 : .0085, .0022 + len * .16) * R.range(.6, 1.2), R(), g], q * 4); for (let a = 0; a < 4; a++) { iI[q * 4 + a] = SI[big * 4 + a]; iW[q * 4 + a] = W[big * 4 + a]; } }
+  const H = new THREE.InstancedBufferGeometry(), at = (k, d, s, norm) => H.setAttribute(k, new THREE.InstancedBufferAttribute(d, s, norm)); H.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, -.9, .4, 0, .9, .4, 0, -.55, .75, 0, .55, .75, 0, 0, 1, 0], 3)); H.setIndex([0, 1, 3, 0, 3, 2, 2, 3, 5, 2, 5, 4, 4, 5, 6]);
+  at('iP', iP, 3); at('normal', iN, 3); at('iD', iD, 3); at('color', iC, 3); at('iL', iL, 4); at('skinIndex', iI, 4); at('skinWeight', iW, 4, true); H.instanceCount = n; return H;
 }
 
 /* ---------- скелет ---------- */
@@ -101,19 +50,16 @@ export class Squirrel {
     const geo = buildGeometry(), root = this.root = new THREE.Group(); scene.add(root);
     this.bones = bind.map(p => { const b = new THREE.Bone(); b.position.copy(p); root.add(b); return b; });
     const skel = new THREE.Skeleton(this.bones, bind.map(p => new THREE.Matrix4().makeTranslation(-p.x, -p.y, -p.z)));
-    const base = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }));
-    base.material.color.setScalar(.8); base.castShadow = base.receiveShadow = true;
-    const fg = this.furGeo = new THREE.InstancedBufferGeometry(); fg.index = geo.index; for (const k in geo.attributes) fg.setAttribute(k, geo.attributes[k]);
-    this.uShells = { value: 1 }; this.uWind = { value: V() }; this.setShells(quality);
+    const base = new THREE.SkinnedMesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .9 })); base.castShadow = base.receiveShadow = true;
+    const fg = this.furGeo = new THREE.InstancedBufferGeometry(); fg.setIndex(new THREE.BufferAttribute(geo.index.array.slice(0, geo.userData.fur), 1)); for (const k in geo.attributes) fg.setAttribute(k, geo.attributes[k]);
+    this.uShells = { value: 1 }; this.uWind = { value: V() }; this.lockGeo = buildLocks(geo, 16000, 11000); this.setShells(quality);
     const fm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .78, alphaToCoverage: true });
     fm.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, { uShells: this.uShells, uTime, uWind: this.uWind });
-      sh.vertexShader = 'attribute float aLen; uniform float uShells,uTime; uniform vec3 uWind; varying vec3 vO; varying float vH,vLen;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
-        vH=(float(gl_InstanceID)+1.)/uShells; vO=position; vLen=aLen;
-        vec3 transformed=position; { float tail=smoothstep(-.40,-.6,position.x);
-          vec3 comb=mix(vec3(-.95,-.12,0.),vec3(-.85,.0,0.),tail); if(position.y>.6) comb=vec3(-.25,1.,0.);
-          comb+=.10*vec3(sin(uTime*3.+position.x*14.),sin(uTime*2.3+position.x*9.+position.z*11.),sin(uTime*2.7+position.x*12.))*(.4+tail)+uWind*tail;
-          transformed+=normalize(normal+comb*vH*.95)*vH*aLen; }`);
+      sh.vertexShader = 'attribute float aLen; attribute vec3 aComb; uniform float uShells,uTime; uniform vec3 uWind; varying vec3 vO; varying float vH,vLen;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+        vH=(float(gl_InstanceID)+1.)/uShells; vO=position; vLen=aLen; float tail=smoothstep(-.40,-.6,position.x);
+        vec3 comb=aComb+.07*vec3(sin(uTime*3.+position.x*14.),sin(uTime*2.3+position.x*9.+position.z*11.),sin(uTime*2.7+position.x*12.))*(.4+tail)+uWind*tail;
+        vec3 transformed=position+normalize(normal*.9+comb*vH*.95)*vH*aLen*.72;`);
       sh.fragmentShader = `varying vec3 vO; varying float vH,vLen;
         float h31(vec3 p){p=fract(p*.1031);p+=dot(p,p.zyx+31.32);return fract((p.x+p.y)*p.z);}
         float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -129,32 +75,56 @@ export class Squirrel {
           { vec3 vd=normalize(vViewPosition); float rim=pow(1.-clamp(dot(normal,vd),0.,1.),2.6)*vH; outgoingLight+=diffuseColor.rgb*vec3(1.5,1.05,.6)*rim*1.1; }
           #include <opaque_fragment>`);
     };
-    const fur = new THREE.SkinnedMesh(fg, fm); fur.receiveShadow = true;
-    for (const m of [base, fur]) { m.bind(skel, new THREE.Matrix4()); m.frustumCulled = false; root.add(m); }
-    this.face();
+    const lm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .62, side: THREE.DoubleSide }); lm.customProgramCacheKey = () => 'locks';
+    lm.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, { uTime, uWind: this.uWind });
+      sh.vertexShader = 'attribute vec3 iP,iD; attribute vec4 iL; uniform float uTime; uniform vec3 uWind; varying float vT,vR,vG;\n' + sh.vertexShader.replace('#include <begin_vertex>', `
+        float t=position.y; vT=t; vR=iL.z; vG=iL.w; vec3 wv=.10*vec3(sin(uTime*3.+iP.x*14.+iL.z*3.),sin(uTime*2.3+iP.x*9.+iP.z*11.),sin(uTime*2.7+iP.x*12.))*(.4+iL.w)+uWind*iL.w;
+        vec3 dr=normalize(iD+wv), nn=normalize(normal); float lift=mix(.62,.80,iL.w)*(.75+.5*iL.z);
+        vec3 transformed=iP+iL.x*(nn*lift*t*(1.-.42*t)+dr*(t*.45+t*t*.5)); vec3 tg=nn*lift*(1.-.84*t)+dr*(.45+t);`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        #ifdef USE_SKINNING
+          tg=(skinMatrix*vec4(tg,0.)).xyz;
+        #endif
+        { vec3 T=normalize((modelViewMatrix*vec4(tg,0.)).xyz), S=cross(T,normalize(mvPosition.xyz)); mvPosition.xyz+=S/max(length(S),.25)*position.x*iL.y; gl_Position=projectionMatrix*mvPosition; }
+        vNormal=normalize(vNormal+.35*normalize((modelViewMatrix*vec4(tg,0.)).xyz));`);
+      sh.fragmentShader = 'varying float vT,vR,vG;\n' + sh.fragmentShader.replace('float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;', 'float faceDirection = 1.0;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          diffuseColor.rgb*=mix(.50,1.28,pow(vT,.8))*(.78+.44*vR); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*1.15+vec3(.07,.026,.004),vG*vT*vT*vT);`)
+        .replace('#include <opaque_fragment>', `
+          { vec3 vd=normalize(vViewPosition); float rim=pow(1.-clamp(dot(normal,vd),0.,1.),2.4)*vT; outgoingLight+=diffuseColor.rgb*vec3(1.5,1.05,.6)*rim*(1.2-.5*vG); }
+          #include <opaque_fragment>`);
+    };
+    const fur = new THREE.SkinnedMesh(fg, fm), lock = new THREE.SkinnedMesh(this.lockGeo, lm); fur.receiveShadow = true;
+    for (const m of [base, fur, lock]) { m.bind(skel, new THREE.Matrix4()); m.frustumCulled = false; root.add(m); }
+    this.face(geo);
     this.tail = Array.from({ length: NT + 1 }, (_, i) => ({ p: V(-.42 - SEG * i, .33, 0), v: V() }));
     this.S = { phase: 0, sit: 1, air: 0, bob: 0, bobV: 0, ear: 0, earV: 0, yaw: 0, hp: 0, ty: 0, tp: 0, look: 0, blink: 2, shake: 0, flip: 0, tilt: 0, pr: V(), started: false, flick: 1.5, t: 0 };
     this.feet = Array.from({ length: 4 }, () => ({ down: false, px: null, r0: 0, step: 1, from: 0 })); this.act = { k: 'look', t: 0, T: 2, w: 0 };
   }
-  setShells(n) { this.uShells.value = n; this.furGeo.instanceCount = n; }
-  face() {
-    const h = this.bones[HEAD], add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z).sub(bind[HEAD]); h.add(m); return m; };
-    const black = new THREE.MeshStandardMaterial({ color: '#0b0504', roughness: .06 }), white = new THREE.MeshBasicMaterial({ color: '#ffffff' }), brown = new THREE.MeshStandardMaterial({ color: '#3a1608', roughness: .15 });
-    const lidMat = new THREE.MeshStandardMaterial({ color: '#c2511c', roughness: .85, side: THREE.DoubleSide }), toe = new THREE.MeshStandardMaterial({ color: '#4d1f0e', roughness: .75 }), ball = new THREE.SphereGeometry(1, 18, 14);
-    this.lids = []; this.eyes = EYE.map((e, k) => { const g = new THREE.Group(), s = SIDE[k]; g.position.copy(e).sub(bind[HEAD]); g.rotation.y = -s * .88; g.scale.setScalar(1.12);
-      const b = new THREE.Mesh(new THREE.SphereGeometry(.05, 32, 24), black); b.scale.set(.74, 1.04, .96); const iris = new THREE.Mesh(new THREE.SphereGeometry(.0475, 28, 20), brown); iris.scale.set(.76, .96, .9); iris.position.set(.003, -.007, 0);
-      const hl = new THREE.Mesh(ball, white); hl.scale.setScalar(.0118); hl.position.set(.0305, .021, -s * .012); const h2 = new THREE.Mesh(ball, white); h2.scale.setScalar(.0055); h2.position.set(.0325, -.017, s * .013);
-      const lid = new THREE.Mesh(new THREE.SphereGeometry(.0535, 28, 12, 0, Math.PI * 2, 0, Math.PI * .5), lidMat); lid.scale.set(.80, 1.05, 1.0); const lg = new THREE.Group(); lg.add(lid); this.lids.push(lid); g.add(b, iris, hl, h2, lg); h.add(g); return g; });
-    const nose = add(ball, new THREE.MeshStandardMaterial({ color: '#5a2320', roughness: .3 }), .657, .506, 0); nose.scale.set(.0165, .0155, .024);
-    // усмішка, зубки
-    const dark = new THREE.MeshStandardMaterial({ color: '#4a1a10', roughness: .8 }), line = pts => { const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => V(...q).sub(bind[HEAD]))), 20, .0034, 6), dark); h.add(m); };
-    line([[.669, .496, 0], [.668, .482, 0], [.663, .470, 0]]); for (const s of SIDE) line([[.663, .470, 0], [.658, .457, s * .020], [.640, .455, s * .046], [.612, .470, s * .070], [.596, .486, s * .080]]);
-    for (const s of SIDE) { const t = new THREE.Mesh(new THREE.BoxGeometry(.006, .017, .0115), new THREE.MeshStandardMaterial({ color: '#fffaf0', roughness: .4 })); t.position.set(.657, .455, s * .0065).sub(bind[HEAD]); h.add(t); }
-    // пальчики
-    SIDE.forEach((s, k) => { for (const [bone, x, y, sp, n, r] of [[FORE + k * 3 + 2, .258, .019, .0135, 4, .0098], [HIND + k * 3 + 2, -.108, .019, .0155, 5, .0115]]) for (let i = 0; i < n; i++) {
-      const o = i - (n - 1) / 2, m = new THREE.Mesh(ball, toe), z = s * (bone >= HIND ? .15 : .11) + o * sp; m.scale.set(r * 2.1, r * .95, r * .85); m.position.set(x - Math.abs(o) * .006, y, z).sub(bind[bone]); m.rotation.y = -o * .13; m.castShadow = true; this.bones[bone].add(m); } });
-    const w = []; for (const s of SIDE) for (let i = 0; i < 4; i++) { const o = V(.606, .476 + i * .008, s * .052).sub(bind[HEAD]), d = V(-.02 - i * .012, .03 * (i - 1.4), s * .165); w.push(o.x, o.y, o.z, o.x + d.x * .5, o.y + d.y * .5 + .008, o.z + d.z * .5, o.x + d.x * .5, o.y + d.y * .5 + .008, o.z + d.z * .5, o.x + d.x, o.y + d.y - .006, o.z + d.z); }
-    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(w, 3)); h.add(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: '#fff3df', transparent: true, opacity: .55 })));
+  setShells(n) { const k = Math.max(5, Math.round(n * .45)); this.uShells.value = k; this.furGeo.instanceCount = k; this.lockGeo.instanceCount = Math.round(27000 * clamp(n / 24, .5, 1)); } // основу вигляду дають пасма
+  face(geo) {
+    const h = this.bones[HEAD], add = (g, mat, p) => { const m = new THREE.Mesh(g, mat); m.position.copy(p).sub(bind[HEAD]); h.add(m); return m; }, std = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness });
+    // точка на поверхні мордочки: промінь іззовні до голови
+    const sk = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), rc = new THREE.Raycaster(), C0 = V(.50, .52, 0), on = (x, y, z, up = .001) => { const p = V(x, y, z), d = p.clone().sub(C0).normalize(); rc.set(p.clone().addScaledVector(d, .2), d.clone().negate()); const q = rc.intersectObject(sk)[0]; return q ? q.point.addScaledVector(d, up) : p; };
+    const white = new THREE.MeshBasicMaterial({ color: '#ffffff' }), ball = new THREE.SphereGeometry(1, 24, 18), E = .057;
+    const eyeM = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .05, envMapIntensity: 1.3 }); eyeM.customProgramCacheKey = () => 'eye';
+    eyeM.onBeforeCompile = sh => { sh.vertexShader = 'varying vec3 vE;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvE=normalize(position);'); sh.fragmentShader = 'varying vec3 vE;\n' + sh.fragmentShader.replace('#include <color_fragment>', `
+      vec3 e=normalize(vE); float r=length(e.yz), a=atan(e.z,e.y); float fib=.75+.25*sin(a*37.)*sin(a*13.+1.); vec3 ir=mix(vec3(.030,.008,.002),vec3(.42,.155,.030),smoothstep(.25,-.80,e.y))*fib; // райдужка світліша знизу, де світло проходить крізь око
+      ir*=smoothstep(.93,.70,r); diffuseColor.rgb=mix(vec3(.002),ir,smoothstep(.50,.60,r)*step(0.,e.x)+.0);`); };
+    const lidMat = new THREE.MeshStandardMaterial({ color: '#c2511c', roughness: .85, side: THREE.DoubleSide }), rimMat = std('#1d0904', .5);
+    this.lids = []; this.eyes = EYE.map((e, k) => { const g = new THREE.Group(), s = SIDE[k]; g.position.copy(e).sub(bind[HEAD]); g.rotation.set(0, -s * .92, .06, 'YXZ');
+      const b = new THREE.Mesh(new THREE.SphereGeometry(E, 40, 30), eyeM); b.scale.set(.78, 1.06, .98);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(E * .93, .0052, 10, 44), rimMat); rim.rotation.y = Math.PI / 2; rim.scale.set(.98, 1.07, 1); rim.position.x = .014;
+      const hl = new THREE.Mesh(ball, white); hl.scale.set(.006, .0150, .0135); hl.position.set(.0410, .0245, -s * .016); const h2 = new THREE.Mesh(ball, white); h2.scale.set(.004, .0062, .0062); h2.position.set(.0420, -.021, s * .017);
+      const lid = new THREE.Mesh(new THREE.SphereGeometry(E * 1.07, 32, 14, 0, Math.PI * 2, 0, Math.PI * .5), lidMat); lid.scale.set(.84, 1.07, 1.02); const lg = new THREE.Group(); lg.add(lid); this.lids.push(lid); g.add(b, rim, hl, h2, lg); h.add(g); return g; });
+    const np = on(.72, .531, 0, -.004), nose = add(ball, std('#7a2f2c', .28), np); nose.scale.set(.019, .0165, .0265); for (const s of SIDE) { const q = add(ball, std('#2a0c0a', .6), np.clone().add(V(.0135, -.0035, s * .0125))); q.scale.set(.0052, .0038, .0058); } const shine = add(ball, white, np.clone().add(V(.0135, .0095, -.006))); shine.scale.set(.0025, .0025, .0058);
+    // усмішка й зубки лягають точно на мордочку
+    const dark = std('#3d130b', .8), line = (pts, r = .0036) => h.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(q => on(...q).sub(bind[HEAD]))), 26, r, 7), dark));
+    line([[.72, .512, 0], [.72, .496, 0], [.71, .478, 0]]); for (const s of SIDE) line([[.71, .478, 0], [.70, .462, s * .022], [.68, .456, s * .050], [.655, .464, s * .080], [.64, .482, s * .104]]);
+    for (const s of SIDE) { const t = add(new THREE.CapsuleGeometry(.0062, .010, 4, 10), std('#fffaf0', .3), on(.70, .461, s * .0066, .0045)); t.scale.set(.6, 1, 1); t.rotation.z = -.25; }
+    const wp = [], wi = []; for (const s of SIDE) for (let i = 0; i < 5; i++) { const o = on(.68, .486 + (i % 3) * .011, s * (.055 + (i > 2 ? .016 : 0)), 0).sub(bind[HEAD]), d = V(.01 - i * .016, .030 * (i - 1.8), s * (.20 - i * .008)), n = 8, b = wp.length / 3; for (let j = 0; j <= n; j++) { const t = j / n, w = .0017 * (1 - t) + .0002, p = o.clone().addScaledVector(d, t); p.y += .035 * t * (1 - t) - .022 * t * t; wp.push(p.x, p.y - w, p.z, p.x, p.y + w, p.z); if (j < n) { const q = b + j * 2; wi.push(q, q + 1, q + 3, q, q + 3, q + 2); } } }
+    const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wp, 3)); wg.setIndex(wi); h.add(new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ color: '#fff1da', side: THREE.DoubleSide, transparent: true, opacity: .8 })));
   }
   // передні лапи торкаються кори першими, задні підтягуються за ними
   land(vy) { this.S.phase = .98; this.S.bobV += vy * .2; this.S.earV -= vy * .9; }
@@ -241,7 +211,7 @@ export class Squirrel {
       if (tuck) a.lerp(fore ? V(.2, .2, lat * .7) : V(-.05, .14, lat), tuck);
       tgt.lerp(F(loc(a.x, a.y, a.z)), A); fp = lerp(fp, fore ? -.35 : lerp(-1.3, .1, at), A);
       if (sit > .001) { const w = Math.sin(T * 11) * .006 * sit; const pw = wash * Math.sin(T * 9 + 1), hold = Math.max(eat, wash);
-        tgt.lerp(fore ? F(loc(cx + lerp(.165 + w, wash > eat ? .25 + pw * .02 : .27, hold), cy + lerp(.02, wash > eat ? .15 + pw * .045 : .095 + nib * .3, hold), s * lerp(.038, wash > eat ? .06 : .034, hold))) : c.ground(-.10, s * .15, V(), nr).addScaledVector(nr, .06), sit); fp = lerp(fp, fore ? -.5 : 0, sit); }
+        tgt.lerp(fore ? F(loc(cx + lerp(.235 + w, wash > eat ? .25 + pw * .02 : .27, hold), cy + lerp(-.015, wash > eat ? .15 + pw * .045 : .095 + nib * .3, hold), s * lerp(.056, wash > eat ? .06 : .034, hold))) : c.ground(-.10, s * .15, V(), nr).addScaledVector(nr, .06), sit); fp = lerp(fp, fore ? -.5 : 0, sit); }
       // IK з двох кісток
       const l1 = j[0].distanceTo(j[1]), l2 = j[1].distanceTo(j[2]), d = V().subVectors(tgt, rootP); let D = d.length(); d.divideScalar(D || 1); const mx = (l1 + l2) * .995; const st = D > mx ? Math.min(D / mx, 1.22) : 1; D = Math.min(D, mx * st);
       const L1 = l1 * st, L2 = l2 * st, ca = clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1), pole = V().copy(c.fwd).multiplyScalar(fore ? -1 : 1).addScaledVector(side, s * (fore ? .25 + sit * .5 : .45)).addScaledVector(up, fore ? -.3 : .35); if (flipQ) pole.applyQuaternion(flipQ);

@@ -4,3 +4,5 @@
     python pack.py forest 4                                                # far4/mid4/near4.png → tex/forest-*.webp
 
 Дерева, кора, папороть, трава, каміння: Poly Haven (CC0), шлях до них — змінна `P` у `forest.py`. Стовбури з корінням і гриби будує сам скрипт. У грі смуги показує `js/layers.js`.
+
+Білка: `python squirrel.py ../tex/squirrel.bin` ліпить тіло (SDF), рахує затінення складок, колір, напрям і довжину шерсті та ваги кісток. Пасма вирощує вже гра (`js/squirrel.js`).
